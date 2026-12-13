@@ -1,3 +1,7 @@
+## 1.2.1 (2026-12-13)
+### Added
+- Add a publish workflow for PyPI
+
 ## 1.2.0 (2026-11-17)
 ### Added
 - Add ability to automatically recover in case of unavailable DWD servers during init
