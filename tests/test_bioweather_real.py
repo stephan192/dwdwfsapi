@@ -6,6 +6,8 @@ import pytest
 
 from dwdwfsapi import DwdBioWeatherAPI
 
+pytestmark = pytest.mark.live
+
 MIN_LEVEL = 0  # 0 = positive impact
 MAX_LEVEL = 3  # 3 = high risk
 TIME_TOLERANCE = 15  # seconds

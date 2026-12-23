@@ -6,6 +6,8 @@ import pytest
 
 from dwdwfsapi import DwdWeatherWarningsAPI
 
+pytestmark = pytest.mark.live
+
 MIN_WARNING_LEVEL = 0  # 0 = no warning
 MAX_WARNING_LEVEL = 4  # 4 = extreme weather
 TIME_TOLERANCE = 15  # seconds

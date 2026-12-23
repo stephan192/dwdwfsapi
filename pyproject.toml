@@ -48,3 +48,6 @@ pythonpath = "src"
 addopts = [
     "--import-mode=importlib",
 ]
+markers = [
+    "live: tests that query dwd portal (opt-in)",
+]

@@ -6,6 +6,8 @@ import pytest
 
 from dwdwfsapi import DwdPollenFlightAPI
 
+pytestmark = pytest.mark.live
+
 MIN_LEVEL = 0  # 0 = none
 MAX_LEVEL = 6  # 3 = high
 TIME_TOLERANCE = 15  # seconds
