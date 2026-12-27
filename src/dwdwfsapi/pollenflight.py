@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from .core import DEFAULT_TIMEOUT, fetch_json, normalize_timeout, query_dwd
+from .core import DEFAULT_TIMEOUT, LOGGER, fetch_json, normalize_timeout, query_dwd
 
 
 def get_all_pollenflight_cells(timeout: float = DEFAULT_TIMEOUT) -> dict[str, str]:
@@ -25,10 +25,12 @@ def convert_forecast_data(data_in):
             colors = data_in["EC_AREA_COLOR"].split(" ")
             data_out["color"] = f"#{int(colors[0]):02x}{int(colors[1]):02x}"
             data_out["color"] += f"{int(colors[2]):02x}"
-        except:  # pylint: disable=bare-except
+        except Exception as err:  # pylint: disable=broad-exception-caught
+            LOGGER.debug("Failed to parse forecast color: %s", err, exc_info=True)
             data_out["color"] = "#000000"
         return data_out
-    except:  # pylint: disable=bare-except
+    except Exception as err:  # pylint: disable=broad-exception-caught
+        LOGGER.debug("Failed to convert forecast data: %s", err, exc_info=True)
         return None
 
 
@@ -180,7 +182,12 @@ class DwdPollenFlightAPI:
             if json_obj["timeStamp"]:
                 try:
                     self.last_update = datetime.fromisoformat(json_obj["timeStamp"])
-                except:  # pylint: disable=bare-except
+                except Exception as err:  # pylint: disable=broad-exception-caught
+                    LOGGER.debug(
+                        "Failed to parse forecast timestamp: %s",
+                        err,
+                        exc_info=True,
+                    )
                     self.last_update = datetime.now(UTC)
             else:
                 self.last_update = datetime.now(UTC)
@@ -213,7 +220,8 @@ class DwdPollenFlightAPI:
             self.forecast_data = forecast_data
             self.data_valid = True
 
-        except:  # pylint: disable=bare-except
+        except Exception as err:  # pylint: disable=broad-exception-caught
+            LOGGER.debug("Failed to parse forecast response: %s", err, exc_info=True)
             self.data_valid = False
             self.last_update = None
             self.forecast_data = None
