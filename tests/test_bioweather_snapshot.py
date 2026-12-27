@@ -158,3 +158,15 @@ def test_bioweather_snapshot(monkeypatch, expected):
     else:
         assert len(api) == 0
         assert str(api) == "No valid data available"
+
+
+def test_bioweather_custom_timeout(monkeypatch):
+    """Use the custom timeout for initialization and update requests."""
+    timeouts = []
+    install_snapshot_get(monkeypatch, timeouts)
+
+    api = DwdBioWeatherAPI(2, timeout=20.0)
+    api.update()
+
+    assert timeouts
+    assert set(timeouts) == {20.0}
