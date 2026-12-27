@@ -7,6 +7,7 @@ https://maps.dwd.de
 
 """
 
+import math
 import urllib.parse
 from typing import Any
 
@@ -16,6 +17,19 @@ DEFAULT_WFS_VERSION = "2.0.0"
 DEFAULT_WFS_REQUEST = "GetFeature"
 DEFAULT_WFS_OUTPUTFORMAT = "application/json"
 DEFAULT_TIMEOUT = 10.0
+
+
+def normalize_timeout(timeout: float) -> float:
+    """Return a valid timeout or use the default."""
+    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
+        return DEFAULT_TIMEOUT
+    try:
+        finite = math.isfinite(timeout)
+    except OverflowError:
+        finite = False
+    if timeout <= 0 or not finite:
+        return DEFAULT_TIMEOUT
+    return timeout
 
 
 def fetch_json(url: str, timeout: float = DEFAULT_TIMEOUT) -> Any:

@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from .core import DEFAULT_TIMEOUT, fetch_json, query_dwd
+from .core import DEFAULT_TIMEOUT, fetch_json, normalize_timeout, query_dwd
 
 
 def get_all_pollenflight_cells(timeout: float = DEFAULT_TIMEOUT) -> dict[str, str]:
@@ -10,7 +10,7 @@ def get_all_pollenflight_cells(timeout: float = DEFAULT_TIMEOUT) -> dict[str, st
     return fetch_json(
         "https://raw.githubusercontent.com/stephan192/dwdwfsapi/refs/heads/master/docs/"
         + "pollencells.json",
-        timeout=timeout,
+        timeout=normalize_timeout(timeout),
     )
 
 
@@ -32,6 +32,7 @@ def convert_forecast_data(data_in):
         return None
 
 
+# pylint: disable=too-many-instance-attributes
 class DwdPollenFlightAPI:
     """
     Class for retrieving the pollen flight forecast from DWD.
@@ -82,7 +83,7 @@ class DwdPollenFlightAPI:
         self.cell_name = None
         self.__identifier = None
         self.__query = None
-        self.__timeout = timeout
+        self.__timeout = normalize_timeout(timeout)
         self.last_update = None
         self.forecast_data = None
 

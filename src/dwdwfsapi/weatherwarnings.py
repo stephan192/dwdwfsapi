@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from .core import DEFAULT_TIMEOUT, fetch_json, query_dwd
+from .core import DEFAULT_TIMEOUT, fetch_json, normalize_timeout, query_dwd
 
 
 def get_all_weatherwarning_cells(timeout: float = DEFAULT_TIMEOUT) -> dict[str, str]:
@@ -10,7 +10,7 @@ def get_all_weatherwarning_cells(timeout: float = DEFAULT_TIMEOUT) -> dict[str, 
     return fetch_json(
         "https://raw.githubusercontent.com/stephan192/dwdwfsapi/refs/heads/master/docs/"
         + "warncells.json",
-        timeout=timeout,
+        timeout=normalize_timeout(timeout),
     )
 
 
@@ -105,6 +105,7 @@ def convert_warning_data(data_in):
     return data_out
 
 
+# pylint: disable=too-many-instance-attributes
 class DwdWeatherWarningsAPI:
     """
     Class for retrieving weather warnings from DWD.
@@ -154,8 +155,6 @@ class DwdWeatherWarningsAPI:
         dictionary content is identical to current_warnings
     """
 
-    # pylint: disable=too-many-instance-attributes
-
     def __init__(self, identifier, timeout: float = DEFAULT_TIMEOUT):
         """
         Init DWD weather warnings.
@@ -174,7 +173,7 @@ class DwdWeatherWarningsAPI:
         self.warncell_name = None
         self.__identifier = None
         self.__query = None
-        self.__timeout = timeout
+        self.__timeout = normalize_timeout(timeout)
         self.last_update = None
         self.current_warning_level = None
         self.current_warnings = None

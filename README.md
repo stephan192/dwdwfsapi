@@ -83,7 +83,7 @@ Last update: 2020-04-18 17:57:29.274000+00:00
   the query to work correctly.
 
   The optional `timeout` specifies the timeout in seconds for each request during initialization and subsequent
-  `update()` calls. It defaults to 10 seconds.
+  `update()` calls. It defaults to 10 seconds; invalid values fall back to the default.
 
   A list of valid warncell ids and names can be found in [warncells.md](https://github.com/stephan192/dwdwfsapi/blob/master/docs/warncells.md).
 
@@ -191,7 +191,7 @@ Last update: 2020-04-18 17:57:29.274000+00:00
 
 Use `get_all_weatherwarning_cells(timeout=10.0)` to fetch the available weather warning cells as
 a dictionary mapping cell IDs (strings) to names, or returns `None` if the request fails.
-The optional `timeout` is in seconds and defaults to 10.
+The optional `timeout` is in seconds and defaults to 10. Invalid values fall back to the default.
 
 ```python
 from dwdwfsapi import get_all_weatherwarning_cells
@@ -273,7 +273,7 @@ Result
   It is heavily advised to use `cell id` over `cell name` because the name is not unique in some cases.
 
   The optional `timeout` specifies the timeout in seconds for each request during initialization and subsequent
-  `update()` calls. It defaults to 10 seconds.
+  `update()` calls. It defaults to 10 seconds; invalid values fall back to the default.
 
   A list of valid cell ids and names can be found in [biocells.md](https://github.com/stephan192/dwdwfsapi/blob/master/docs/biocells.md).
 
@@ -349,7 +349,7 @@ Result
 
 Use `get_all_bioweather_cells(timeout=10.0)` to fetch the available bio weather cells as
 a dictionary mapping cell IDs (strings) to names, or returns `None` if the request fails.
-The optional `timeout` is in seconds and defaults to 10.
+The optional `timeout` is in seconds and defaults to 10. Invalid values fall back to the default.
 
 ```python
 from dwdwfsapi import get_all_bioweather_cells
@@ -421,7 +421,7 @@ Result
   It is heavily advised to use `cell id` over `cell name` because the name is not unique in some cases.
 
   The optional `timeout` specifies the timeout in seconds for each request during initialization and subsequent
-  `update()` calls. It defaults to 10 seconds.
+  `update()` calls. It defaults to 10 seconds; invalid values fall back to the default.
 
   A list of valid cell ids and names can be found in [pollencells.md](https://github.com/stephan192/dwdwfsapi/blob/master/docs/pollencells.md).
 
@@ -497,7 +497,7 @@ Result
 
 Use `get_all_pollenflight_cells(timeout=10.0)` to fetch the available pollen flight cells as
 a dictionary mapping cell IDs (strings) to names, or returns `None` if the request fails.
-The optional `timeout` is in seconds and defaults to 10.
+The optional `timeout` is in seconds and defaults to 10. Invalid values fall back to the default.
 
 ```python
 from dwdwfsapi import get_all_pollenflight_cells
