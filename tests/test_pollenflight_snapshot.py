@@ -151,18 +151,6 @@ def test_pollenflight_custom_timeout(monkeypatch):
     assert set(timeouts) == {30.0}
 
 
-def test_pollenflight_initial_update_can_be_disabled(monkeypatch):
-    """The initial update can be disabled explicitly."""
-    monkeypatch.setattr(
-        "dwdwfsapi.pollenflight.query_dwd",
-        lambda **kwargs: pytest.fail("initial update must not run"),
-    )
-
-    api = DwdPollenFlightAPI(identifier=11, perform_initial_update=False)
-
-    assert api.data_valid is False
-
-
 @pytest.mark.parametrize(
     "response",
     [

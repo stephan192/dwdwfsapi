@@ -73,7 +73,7 @@ Last update: 2020-04-18 17:57:29.274000+00:00
 
 **Methods:**
 
-- **`__init__(identifier, perform_initial_update=True, timeout=10.0)`**
+- **`__init__(identifier, timeout=10.0)`**
 
   Create a new weather warnings API class instance
 
@@ -87,8 +87,7 @@ Last update: 2020-04-18 17:57:29.274000+00:00
 
   A list of valid warncell ids and names can be found in [warncells.md](https://github.com/stephan192/dwdwfsapi/blob/master/docs/warncells.md).
 
-  Method `update()` is automatically called at the end of a successful init
-  unless `perform_initial_update=False` is set.
+  Method `update()` is automatically called at the end of a successful init.
 
 - **`update()`**
 
@@ -266,7 +265,7 @@ Result
 
 **Methods:**
 
-- **`__init__(identifier, perform_initial_update=True, timeout=10.0)`**
+- **`__init__(identifier, timeout=10.0)`**
 
   Create a new bio weather API class instance
 
@@ -278,8 +277,7 @@ Result
 
   A list of valid cell ids and names can be found in [biocells.md](https://github.com/stephan192/dwdwfsapi/blob/master/docs/biocells.md).
 
-  Method `update()` is automatically called at the end of a successful init
-  unless `perform_initial_update=False` is set.
+  Method `update()` is automatically called at the end of a successful init.
 
 - **`update()`**
 
@@ -415,7 +413,7 @@ Result
 
 **Methods:**
 
-- **`__init__(identifier, perform_initial_update=True, timeout=10.0)`**
+- **`__init__(identifier, timeout=10.0)`**
 
   Create a new pollen flight API class instance
 
@@ -427,8 +425,7 @@ Result
 
   A list of valid cell ids and names can be found in [pollencells.md](https://github.com/stephan192/dwdwfsapi/blob/master/docs/pollencells.md).
 
-  Method `update()` is automatically called at the end of a successful init
-  unless `perform_initial_update=False` is set.
+  Method `update()` is automatically called at the end of a successful init.
 
 - **`update()`**
 
