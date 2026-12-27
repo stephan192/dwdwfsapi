@@ -2,14 +2,15 @@
 
 from datetime import UTC, datetime
 
-from .core import fetch_json, query_dwd
+from .core import DEFAULT_TIMEOUT, fetch_json, normalize_timeout, query_dwd
 
 
-def get_all_bioweather_cells() -> dict[str, str]:
-    """Return all available bio weather cells."""
+def get_all_bioweather_cells(timeout: float = DEFAULT_TIMEOUT) -> dict[str, str]:
+    """Return all available bio weather cells using a timeout in seconds."""
     return fetch_json(
         "https://raw.githubusercontent.com/stephan192/dwdwfsapi/refs/heads/master/docs/"
-        + "biocells.json"
+        + "biocells.json",
+        timeout=normalize_timeout(timeout),
     )
 
 
@@ -31,6 +32,7 @@ def convert_forecast_data(data_in):
         return None
 
 
+# pylint: disable=too-many-instance-attributes
 class DwdBioWeatherAPI:
     """
     Class for retrieving the bio weather forecast from DWD.
@@ -63,7 +65,7 @@ class DwdBioWeatherAPI:
                 forecast color formatted #rrggbb
     """
 
-    def __init__(self, identifier):
+    def __init__(self, identifier, timeout: float = DEFAULT_TIMEOUT):
         """
         Init DWD bio weather forecast.
 
@@ -73,12 +75,15 @@ class DwdBioWeatherAPI:
             a valid cell id or name
             https://github.com/stephan192/dwdwfsapi/blob/master/docs/
             biocells.md
+        timeout : float
+            timeout in seconds for each request
         """
         self.data_valid = False
         self.cell_id = None
         self.cell_name = None
         self.__identifier = None
         self.__query = None
+        self.__timeout = normalize_timeout(timeout)
         self.last_update = None
         self.forecast_data = None
 
@@ -121,7 +126,7 @@ class DwdBioWeatherAPI:
             if self.__query is None:
                 return
 
-        json_data = query_dwd(**self.__query)
+        json_data = query_dwd(**self.__query, timeout=self.__timeout)
 
         if json_data is not None:
             self.__parse_result(json_data)
@@ -143,7 +148,7 @@ class DwdBioWeatherAPI:
             region_query["CQL_FILTER"] = f"GEN LIKE '%{self.__identifier}%'"
 
         region_query["typeName"] = "dwd:Biowettergebiete"
-        result = query_dwd(**region_query)
+        result = query_dwd(**region_query, timeout=self.__timeout)
         if result is not None:
             if result["numberReturned"] > 0:
                 self.cell_id = result["features"][0]["properties"]["GF"]

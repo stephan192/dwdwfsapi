@@ -195,7 +195,7 @@ class SnapshotDatetime(datetime):
         )
 
 
-def install_snapshot_get(monkeypatch) -> None:
+def install_snapshot_get(monkeypatch, timeouts: list[float] | None = None) -> None:
     """Replay the captured DWD response for the requested URL."""
 
     monkeypatch.setattr(bioweather, "datetime", SnapshotDatetime)
@@ -203,7 +203,9 @@ def install_snapshot_get(monkeypatch) -> None:
     monkeypatch.setattr(weatherwarnings, "datetime", SnapshotDatetime)
 
     def snapshot_get(url: str, timeout: float = 10.0, **kwargs) -> Response:
-        del timeout, kwargs
+        del kwargs
+        if timeouts is not None:
+            timeouts.append(timeout)
         response = Response()
         response.status_code = 200
         filename = URL_FILES.get(url)
