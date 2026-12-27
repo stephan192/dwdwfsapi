@@ -2,14 +2,15 @@
 
 from datetime import UTC, datetime
 
-from .core import fetch_json, query_dwd
+from .core import DEFAULT_TIMEOUT, fetch_json, query_dwd
 
 
-def get_all_weatherwarning_cells() -> dict[str, str]:
-    """Return all available weather warning cells."""
+def get_all_weatherwarning_cells(timeout: float = DEFAULT_TIMEOUT) -> dict[str, str]:
+    """Return all available weather warning cells using a timeout in seconds."""
     return fetch_json(
         "https://raw.githubusercontent.com/stephan192/dwdwfsapi/refs/heads/master/docs/"
-        + "warncells.json"
+        + "warncells.json",
+        timeout=timeout,
     )
 
 
@@ -155,7 +156,7 @@ class DwdWeatherWarningsAPI:
 
     # pylint: disable=too-many-instance-attributes
 
-    def __init__(self, identifier):
+    def __init__(self, identifier, timeout: float = DEFAULT_TIMEOUT):
         """
         Init DWD weather warnings.
 
@@ -165,12 +166,15 @@ class DwdWeatherWarningsAPI:
             a valid warncell id, name or location (latitude, longitude)
             https://github.com/stephan192/dwdwfsapi/blob/master/docs/
             warncells.md
+        timeout : float
+            timeout in seconds for each request
         """
         self.data_valid = False
         self.warncell_id = None
         self.warncell_name = None
         self.__identifier = None
         self.__query = None
+        self.__timeout = timeout
         self.last_update = None
         self.current_warning_level = None
         self.current_warnings = None
@@ -216,7 +220,7 @@ class DwdWeatherWarningsAPI:
             if self.__query is None:
                 return
 
-        json_data = query_dwd(**self.__query)
+        json_data = query_dwd(**self.__query, timeout=self.__timeout)
 
         if json_data is not None:
             self.__parse_result(json_data)
@@ -257,7 +261,7 @@ class DwdWeatherWarningsAPI:
 
         for region, mapping in weather_warnings_query_mapping.items():
             region_query["typeName"] = region
-            result = query_dwd(**region_query)
+            result = query_dwd(**region_query, timeout=self.__timeout)
             if result is not None:
                 if result["numberReturned"] > 0:
                     self.warncell_id = result["features"][0]["properties"]["WARNCELLID"]

@@ -2,14 +2,15 @@
 
 from datetime import UTC, datetime
 
-from .core import fetch_json, query_dwd
+from .core import DEFAULT_TIMEOUT, fetch_json, query_dwd
 
 
-def get_all_pollenflight_cells() -> dict[str, str]:
-    """Return all available pollen flight cells."""
+def get_all_pollenflight_cells(timeout: float = DEFAULT_TIMEOUT) -> dict[str, str]:
+    """Return all available pollen flight cells using a timeout in seconds."""
     return fetch_json(
         "https://raw.githubusercontent.com/stephan192/dwdwfsapi/refs/heads/master/docs/"
-        + "pollencells.json"
+        + "pollencells.json",
+        timeout=timeout,
     )
 
 
@@ -63,7 +64,7 @@ class DwdPollenFlightAPI:
                 forecast color formatted #rrggbb
     """
 
-    def __init__(self, identifier):
+    def __init__(self, identifier, timeout: float = DEFAULT_TIMEOUT):
         """
         Init DWD pollen flight forecast.
 
@@ -73,12 +74,15 @@ class DwdPollenFlightAPI:
             a valid cell id or name
             https://github.com/stephan192/dwdwfsapi/blob/master/docs/
             pollencells.md
+        timeout : float
+            timeout in seconds for each request
         """
         self.data_valid = False
         self.cell_id = None
         self.cell_name = None
         self.__identifier = None
         self.__query = None
+        self.__timeout = timeout
         self.last_update = None
         self.forecast_data = None
 
@@ -121,7 +125,7 @@ class DwdPollenFlightAPI:
             if self.__query is None:
                 return
 
-        json_data = query_dwd(**self.__query)
+        json_data = query_dwd(**self.__query, timeout=self.__timeout)
 
         if json_data is not None:
             self.__parse_result(json_data)
@@ -143,7 +147,7 @@ class DwdPollenFlightAPI:
             region_query["CQL_FILTER"] = f"GEN LIKE '%{self.__identifier}%'"
 
         region_query["typeName"] = "dwd:Pollenfluggebiete"
-        result = query_dwd(**region_query)
+        result = query_dwd(**region_query, timeout=self.__timeout)
         if result is not None:
             if result["numberReturned"] > 0:
                 self.cell_id = result["features"][0]["properties"]["GF"]

@@ -18,7 +18,7 @@ DEFAULT_WFS_OUTPUTFORMAT = "application/json"
 DEFAULT_TIMEOUT = 10.0
 
 
-def fetch_json(url: str, timeout: float = 10.0) -> Any:
+def fetch_json(url: str, timeout: float = DEFAULT_TIMEOUT) -> Any:
     """Fetch data via json."""
     try:
         resp = requests.get(url=url, timeout=timeout)
@@ -29,7 +29,7 @@ def fetch_json(url: str, timeout: float = 10.0) -> Any:
         return None
 
 
-def query_dwd(**kwargs):
+def query_dwd(*, timeout: float = DEFAULT_TIMEOUT, **kwargs):
     """Retrive data from DWD server."""
     # pylint: disable=too-many-branches
     # Make all keys lowercase and escape all values
@@ -56,10 +56,5 @@ def query_dwd(**kwargs):
         query += f"&OutputFormat={kwargs['outputformat']}"
     else:
         query += f"&OutputFormat={DEFAULT_WFS_OUTPUTFORMAT}"
-    if "timeout" in kwargs:
-        timeout = kwargs["timeout"]
-    else:
-        timeout = DEFAULT_TIMEOUT
-
     # Finally query the dwd geoserver
     return fetch_json(url=query, timeout=timeout)

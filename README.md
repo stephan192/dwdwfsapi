@@ -1,22 +1,25 @@
 # dwdwfsapi
+
 Python client to retrieve data provided by DWD via their geoserver WFS API
 
 The DWD (Deutscher Wetterdienst) publishes various weather information for Germany.
 The data is published via their [Geoserver](https://maps.dwd.de). For a more information have a look [here](https://www.dwd.de/DE/leistungen/geodienste/geodienste.html) and [here](https://maps.dwd.de/geoserver/wfs?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetCapabilities).
 
 ## Install
+
 ```
 pip install dwdwfsapi
 ```
 
 ## Usage
+
 The WFS API currently consists of three modules. One for retrieving the current weather warnings, one for retrieving the bio weather forecast and one for retrieving the pollen flight forecast.
 
 ### Weather warnings module
 
 #### Quickstart example
-Python code
-```
+
+```python
 from dwdwfsapi import DwdWeatherWarningsAPI
 dwd = DwdWeatherWarningsAPI('813073088')
 
@@ -38,6 +41,7 @@ if dwd.data_valid:
 ```
 
 Result (formatted for better readability)
+
 ```
 Warncell id: 813073088
 Warncell name: Stadt Stralsund
@@ -66,100 +70,140 @@ Last update: 2020-04-18 17:57:29.274000+00:00
 ```
 
 #### Detailed description
+
 **Methods:**
-- **`__init__(identifier)`**  
-  Create a new weather warnings API class instance  
-  
-  The `identifier` can either be a so called `warncell id` (int), a `warncell name` (str) or a `gps location` (tuple). 
-  It is heavily advised to use `warncell id` over `warncell name` because the name is not unique in some cases. The 
+
+- **`__init__(identifier, timeout=10.0)`**
+
+  Create a new weather warnings API class instance
+
+  The `identifier` can either be a so called `warncell id` (int), a `warncell name` (str) or a `gps location` (tuple).
+  It is heavily advised to use `warncell id` over `warncell name` because the name is not unique in some cases. The
   `gps location` consists of the latitude and longitude in this order. Keeping this order for the tuple is important for
-  the query to work correctly.  
+  the query to work correctly.
 
-  A list of valid warncell ids and names can be found in [warncells.md](https://github.com/stephan192/dwdwfsapi/blob/master/docs/warncells.md).  
+  The optional `timeout` specifies the timeout in seconds for each request during initialization and subsequent
+  `update()` calls. It defaults to 10 seconds.
 
-  Method `update()` is automatically called at the end of a successfull init.  
+  A list of valid warncell ids and names can be found in [warncells.md](https://github.com/stephan192/dwdwfsapi/blob/master/docs/warncells.md).
 
-- **`update()`**  
-  Update data by querying DWD server and parsing result  
-  
+  Method `update()` is automatically called at the end of a successfull init.
+
+- **`update()`**
+
+  Update data by querying DWD server and parsing result
+
   Function should be called regularly, e.g. every 15minutes, to update the data stored in the class attributes.
 
 **Attributes (read only):**
-- **`data_valid : bool`**  
+
+- **`data_valid : bool`**
+
   A flag wether or not the other attributes contain valid values
 
-- **`warncell_id : int`**  
+- **`warncell_id : int`**
+
   The id of the selected warncell
 
-- **`warncell_name : str`**  
-  The name of the selected warncell  
-  
+- **`warncell_name : str`**
+
+  The name of the selected warncell
+
   If the name is not unique `" (not unique use ID!)"` will be added to the name
 
-- **`last_update : datetime`**  
+- **`last_update : datetime`**
+
   Timestamp of the last update
 
-- **`current_warning_level : int`**  
-  Highest currently active warning level  
-  
+- **`current_warning_level : int`**
+
+  Highest currently active warning level
+
   Range: 0 (=no warning) to 4 (=extreme weather)
 
-- **`current_warnings : list of dicts`**  
+- **`current_warnings : list of dicts`**
+
   Dictionary containing all currently active warnings ("Wetterwarnungen", urgency="immediate")
-  
+
   See section warning dictionary for more details
 
-- **`expected_warning_level : int`**  
-  Highest expected warning level  
-  
+- **`expected_warning_level : int`**
+
+  Highest expected warning level
+
   Range: 0 (=no warning) to 4 (=extreme weather)
 
-- **`expected_warnings : list of dicts`**  
+- **`expected_warnings : list of dicts`**
+
   Dictionary containing all expected warnings ("Vorabinformationen", urgency="future")
-  
+
   See section warning dictionary for more details
 
 **Warning dictionary**
-- **`start_time : datetime`**  
+
+- **`start_time : datetime`**
+
   Timestamp when the warning starts
 
-- **`end_time : datetime`**  
+- **`end_time : datetime`**
+
   Timestamp when the warning ends
 
-- **`event: str`**  
+- **`event: str`**
+
   String representation of the warning event
 
-- **`event_code: int`**  
+- **`event_code: int`**
+
   Integer representation of the warning event
 
-- **`headline : str`**  
+- **`headline : str`**
+
   The official warning headline
 
-- **`description : str`**  
+- **`description : str`**
+
   A details warning description
 
-- **`instruction : str`**  
+- **`instruction : str`**
+
   Instructions and safety notices
 
-- **`urgency : str`**  
+- **`urgency : str`**
+
   Warning urgency (either "immediate" or "future")
 
-- **`level : int`**  
-  Warning level  
-  
+- **`level : int`**
+
+  Warning level
+
   Range: 0 (=no warning) to 4 (=extreme weather)
 
-- **`parameters : dict`**  
-  Dictionary containing warning specific parameters  
+- **`parameters : dict`**
 
-- **`color : str`**  
+  Dictionary containing warning specific parameters
+
+- **`color : str`**
+
   Warning color formatted #rrggbb
+
+#### All stations
+
+Use `get_all_weatherwarning_cells(timeout=10.0)` to fetch the available weather warning cells as
+a dictionary mapping cell IDs (strings) to names, or returns `None` if the request fails.
+The optional `timeout` is in seconds and defaults to 10.
+
+```python
+from dwdwfsapi import get_all_weatherwarning_cells
+
+cells = get_all_weatherwarning_cells()
+```
 
 ### Bio weather module
 
 #### Quickstart example
-Python code
-```
+
+```python
 from dwdwfsapi import DwdBioWeatherAPI
 dwd = DwdBioWeatherAPI(8)
 
@@ -171,6 +215,7 @@ if dwd.data_valid:
 ```
 
 Result
+
 ```
 1 - allgemeine Befindensbeeinträchtigungen
         2024-03-15 00:00:00+00:00 : #ffff00 - 2 = geringe Gefährdung
@@ -217,72 +262,106 @@ Result
 ```
 
 #### Detailed description
+
 **Methods:**
-- **`__init__(identifier)`**  
-  Create a new bio weather API class instance  
-  
-  The `identifier` can either be a so called `cell id` (int) or a `cell name` (str). 
+
+- **`__init__(identifier, timeout=10.0)`**
+
+  Create a new bio weather API class instance
+
+  The `identifier` can either be a so called `cell id` (int) or a `cell name` (str).
   It is heavily advised to use `cell id` over `cell name` because the name is not unique in some cases.
 
-  A list of valid cell ids and names can be found in [biocells.md](https://github.com/stephan192/dwdwfsapi/blob/master/docs/biocells.md).  
+  The optional `timeout` specifies the timeout in seconds for each request during initialization and subsequent
+  `update()` calls. It defaults to 10 seconds.
 
-  Method `update()` is automatically called at the end of a successfull init.  
+  A list of valid cell ids and names can be found in [biocells.md](https://github.com/stephan192/dwdwfsapi/blob/master/docs/biocells.md).
 
-- **`update()`**  
-  Update data by querying DWD server and parsing result  
-  
+  Method `update()` is automatically called at the end of a successfull init.
+
+- **`update()`**
+
+  Update data by querying DWD server and parsing result
+
   Function should be called regularly, e.g. every 12hours, to update the data stored in the class attributes.
 
 **Attributes (read only):**
-- **`data_valid : bool`**  
+
+- **`data_valid : bool`**
+
   A flag wether or not the other attributes contain valid values
 
-- **`cell_id : int`**  
+- **`cell_id : int`**
+
   The id of the selected cell
 
-- **`cell_name : str`**  
-  The name of the selected ncell  
-  
+- **`cell_name : str`**
+
+  The name of the selected ncell
+
   If the name is not unique `" (not unique use ID!)"` will be added to the name
 
-- **`last_update : datetime`**  
+- **`last_update : datetime`**
+
   Timestamp of the last update
 
-- **`forecast_data : dict`**  
+- **`forecast_data : dict`**
+
   Dictionary containing all forecast data
-  
+
   See section forecast data dictionary for more details
 
 **Forecast data dictionary**
-- **`key : int`**  
+
+- **`key : int`**
+
   Data type
 
-- **`name : str`**  
+- **`name : str`**
+
   String representation of the data type
 
-- **`forecast : list of dicts`**  
+- **`forecast : list of dicts`**
+
   List containing the forecast data
-  
+
   See section forecast dictionary for more details
 
 **Forecast dictionary**
-- **`start_time : datetime`**  
+
+- **`start_time : datetime`**
+
   Timestamp when the forecast starts
 
-- **`level : int`**  
+- **`level : int`**
+
   Impact level (0 - 3)
 
-- **`impact : str`**  
+- **`impact : str`**
+
   String representation of the impact level
 
-- **`color : str`**  
+- **`color : str`**
+
   Forecast color formatted #rrggbb
+
+#### All stations
+
+Use `get_all_bioweather_cells(timeout=10.0)` to fetch the available bio weather cells as
+a dictionary mapping cell IDs (strings) to names, or returns `None` if the request fails.
+The optional `timeout` is in seconds and defaults to 10.
+
+```python
+from dwdwfsapi import get_all_bioweather_cells
+
+cells = get_all_bioweather_cells()
+```
 
 ### Pollen flight module
 
 #### Quickstart example
-Python code
-```
+
+```python
 from dwdwfsapi import DwdPollenFlightAPI
 dwd = DwdPollenFlightAPI(41)
 
@@ -294,6 +373,7 @@ if dwd.data_valid:
 ```
 
 Result
+
 ```
 1 - Hasel
         2024-03-15 00:00:00+00:00 : #ffffff - 0 = keine
@@ -330,63 +410,97 @@ Result
 ```
 
 #### Detailed description
+
 **Methods:**
-- **`__init__(identifier)`**  
-  Create a new pollen flight API class instance  
-  
-  The `identifier` can either be a so called `cell id` (int) or a `cell name` (str). 
+
+- **`__init__(identifier, timeout=10.0)`**
+
+  Create a new pollen flight API class instance
+
+  The `identifier` can either be a so called `cell id` (int) or a `cell name` (str).
   It is heavily advised to use `cell id` over `cell name` because the name is not unique in some cases.
 
-  A list of valid cell ids and names can be found in [pollencells.md](https://github.com/stephan192/dwdwfsapi/blob/master/docs/pollencells.md).  
+  The optional `timeout` specifies the timeout in seconds for each request during initialization and subsequent
+  `update()` calls. It defaults to 10 seconds.
 
-  Method `update()` is automatically called at the end of a successfull init.  
+  A list of valid cell ids and names can be found in [pollencells.md](https://github.com/stephan192/dwdwfsapi/blob/master/docs/pollencells.md).
 
-- **`update()`**  
-  Update data by querying DWD server and parsing result  
-  
+  Method `update()` is automatically called at the end of a successfull init.
+
+- **`update()`**
+
+  Update data by querying DWD server and parsing result
+
   Function should be called regularly, e.g. every 12hours, to update the data stored in the class attributes.
 
 **Attributes (read only):**
-- **`data_valid : bool`**  
+
+- **`data_valid : bool`**
+
   A flag wether or not the other attributes contain valid values
 
-- **`cell_id : int`**  
+- **`cell_id : int`**
+
   The id of the selected cell
 
-- **`cell_name : str`**  
-  The name of the selected ncell  
-  
+- **`cell_name : str`**
+
+  The name of the selected ncell
+
   If the name is not unique `" (not unique use ID!)"` will be added to the name
 
-- **`last_update : datetime`**  
+- **`last_update : datetime`**
+
   Timestamp of the last update
 
-- **`forecast_data : dict`**  
+- **`forecast_data : dict`**
+
   Dictionary containing all forecast data
-  
+
   See section forecast data dictionary for more details
 
 **Forecast data dictionary**
-- **`key : int`**  
+
+- **`key : int`**
+
   Data type
 
-- **`name : str`**  
+- **`name : str`**
+
   String representation of the data type
 
-- **`forecast : list of dicts`**  
+- **`forecast : list of dicts`**
+
   List containing the forecast data
-  
+
   See section forecast dictionary for more details
 
 **Forecast dictionary**
-- **`start_time : datetime`**  
+
+- **`start_time : datetime`**
+
   Timestamp when the forecast starts
 
-- **`level : int`**  
+- **`level : int`**
+
   Impact level (0 - 6)
 
-- **`impact : str`**  
+- **`impact : str`**
+
   String representation of the impact level
 
-- **`color : str`**  
+- **`color : str`**
+
   Forecast color formatted #rrggbb
+
+#### All stations
+
+Use `get_all_pollenflight_cells(timeout=10.0)` to fetch the available pollen flight cells as
+a dictionary mapping cell IDs (strings) to names, or returns `None` if the request fails.
+The optional `timeout` is in seconds and defaults to 10.
+
+```python
+from dwdwfsapi import get_all_pollenflight_cells
+
+cells = get_all_pollenflight_cells()
+```
