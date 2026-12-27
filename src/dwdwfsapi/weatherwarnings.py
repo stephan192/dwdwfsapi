@@ -155,7 +155,12 @@ class DwdWeatherWarningsAPI:
         dictionary content is identical to current_warnings
     """
 
-    def __init__(self, identifier, timeout: float = DEFAULT_TIMEOUT):
+    def __init__(
+        self,
+        identifier,
+        perform_initial_update: bool = True,
+        timeout: float = DEFAULT_TIMEOUT,
+    ):
         """
         Init DWD weather warnings.
 
@@ -165,6 +170,8 @@ class DwdWeatherWarningsAPI:
             a valid warncell id, name or location (latitude, longitude)
             https://github.com/stephan192/dwdwfsapi/blob/master/docs/
             warncells.md
+        perform_initial_update : bool
+            whether to update data at the end of initialization
         timeout : float
             timeout in seconds for each request
         """
@@ -188,7 +195,8 @@ class DwdWeatherWarningsAPI:
             return
 
         self.__identifier = identifier
-        self.update()
+        if perform_initial_update:
+            self.update()
 
     def __bool__(self):
         """Return the data_valid attribute."""

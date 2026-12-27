@@ -170,3 +170,15 @@ def test_bioweather_custom_timeout(monkeypatch):
 
     assert timeouts
     assert set(timeouts) == {20.0}
+
+
+def test_bioweather_initial_update_can_be_disabled(monkeypatch):
+    """The initial update can be disabled explicitly."""
+    monkeypatch.setattr(
+        "dwdwfsapi.bioweather.query_dwd",
+        lambda **kwargs: pytest.fail("initial update must not run"),
+    )
+
+    api = DwdBioWeatherAPI(2, False)
+
+    assert api.data_valid is False

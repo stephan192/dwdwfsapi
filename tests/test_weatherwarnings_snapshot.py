@@ -269,3 +269,15 @@ def test_weatherwarnings_custom_timeout(monkeypatch):
 
     assert timeouts
     assert set(timeouts) == {40.0}
+
+
+def test_weatherwarnings_initial_update_can_be_disabled(monkeypatch):
+    """The initial update can be disabled explicitly."""
+    monkeypatch.setattr(
+        "dwdwfsapi.weatherwarnings.query_dwd",
+        lambda **kwargs: pytest.fail("initial update must not run"),
+    )
+
+    api = DwdWeatherWarningsAPI(106439000, False)
+
+    assert api.data_valid is False
