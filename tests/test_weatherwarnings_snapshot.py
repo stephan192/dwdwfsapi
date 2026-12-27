@@ -337,13 +337,14 @@ def test_weatherwarnings_searches_next_region_after_malformed_response(monkeypat
     def query_dwd(**kwargs):
         queries.append(kwargs)
         if kwargs["typeName"] == "dwd:Warngebiete_Gemeinden":
-            return {"numberReturned": 1, "features": [{"properties": {"WARNCELLID": 1}}]}
+            return {
+                "numberReturned": 1,
+                "features": [{"properties": {"WARNCELLID": 1}}],
+            }
         if kwargs["typeName"] == "dwd:Warngebiete_Kreise":
             return {
                 "numberReturned": 1,
-                "features": [
-                    {"properties": {"WARNCELLID": 106439000, "NAME": "Test"}}
-                ],
+                "features": [{"properties": {"WARNCELLID": 106439000, "NAME": "Test"}}],
             }
         if kwargs["typeName"] == "dwd:Warnungen_Landkreise":
             return {"numberReturned": 0, "timeStamp": None}
