@@ -257,3 +257,15 @@ def test_weatherwarnings_snapshot(monkeypatch, expected):
     else:
         assert len(api) == 0
         assert str(api) == "No valid data available"
+
+
+def test_weatherwarnings_custom_timeout(monkeypatch):
+    """Use the custom timeout for initialization and update requests."""
+    timeouts = []
+    install_snapshot_get(monkeypatch, timeouts)
+
+    api = DwdWeatherWarningsAPI(106439000, timeout=40.0)
+    api.update()
+
+    assert timeouts
+    assert set(timeouts) == {40.0}
