@@ -65,7 +65,12 @@ class DwdPollenFlightAPI:
                 forecast color formatted #rrggbb
     """
 
-    def __init__(self, identifier, timeout: float = DEFAULT_TIMEOUT):
+    def __init__(
+        self,
+        identifier,
+        perform_initial_update: bool = True,
+        timeout: float = DEFAULT_TIMEOUT,
+    ):
         """
         Init DWD pollen flight forecast.
 
@@ -75,6 +80,8 @@ class DwdPollenFlightAPI:
             a valid cell id or name
             https://github.com/stephan192/dwdwfsapi/blob/master/docs/
             pollencells.md
+        perform_initial_update : bool
+            whether to update data at the end of initialization
         timeout : float
             timeout in seconds for each request
         """
@@ -92,7 +99,8 @@ class DwdPollenFlightAPI:
             return
 
         self.__identifier = identifier
-        self.update()
+        if perform_initial_update:
+            self.update()
 
     def __bool__(self):
         """Return the data_valid attribute."""

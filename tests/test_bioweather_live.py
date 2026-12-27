@@ -36,7 +36,7 @@ def test_bioweather(identifier, expected_id, expected_name):
     """Test a valid or invalid bioweather identifier."""
     start_time = datetime.now(UTC) - timedelta(seconds=TIME_TOLERANCE)
     stop_time = datetime.now(UTC) + timedelta(seconds=TIME_TOLERANCE)
-    dwd = DwdBioWeatherAPI(identifier)
+    dwd = DwdBioWeatherAPI(identifier=identifier)
 
     if expected_id is None:
         assert not dwd.data_valid

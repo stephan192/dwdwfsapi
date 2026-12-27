@@ -118,7 +118,7 @@ def test_pollenflight_snapshot(monkeypatch, expected):
     """Parse every public field using a captured DWD response."""
     install_snapshot_get(monkeypatch)
 
-    api = DwdPollenFlightAPI(expected["ident"])
+    api = DwdPollenFlightAPI(identifier=expected["ident"])
 
     assert bool(api) == expected["data_valid"]
     assert api.data_valid == expected["data_valid"]
@@ -144,8 +144,20 @@ def test_pollenflight_custom_timeout(monkeypatch):
     timeouts = []
     install_snapshot_get(monkeypatch, timeouts)
 
-    api = DwdPollenFlightAPI(11, timeout=30.0)
+    api = DwdPollenFlightAPI(identifier=11, timeout=30.0)
     api.update()
 
     assert timeouts
     assert set(timeouts) == {30.0}
+
+
+def test_pollenflight_initial_update_can_be_disabled(monkeypatch):
+    """The initial update can be disabled explicitly."""
+    monkeypatch.setattr(
+        "dwdwfsapi.pollenflight.query_dwd",
+        lambda **kwargs: pytest.fail("initial update must not run"),
+    )
+
+    api = DwdPollenFlightAPI(identifier=11, perform_initial_update=False)
+
+    assert api.data_valid is False

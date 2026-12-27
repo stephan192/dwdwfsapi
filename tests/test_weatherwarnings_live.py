@@ -45,7 +45,7 @@ def test_weatherwarnings(identifier, expected_id, expected_name):
     """Test a valid or invalid weather-warning identifier."""
     start_time = datetime.now(UTC) - timedelta(seconds=TIME_TOLERANCE)
     stop_time = datetime.now(UTC) + timedelta(seconds=TIME_TOLERANCE)
-    dwd = DwdWeatherWarningsAPI(identifier)
+    dwd = DwdWeatherWarningsAPI(identifier=identifier)
 
     if expected_id is None:
         assert not dwd.data_valid
