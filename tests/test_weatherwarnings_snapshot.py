@@ -235,7 +235,7 @@ def test_weatherwarnings_snapshot(monkeypatch, expected):
     """Parse every public field using captured DWD responses."""
     install_snapshot_get(monkeypatch)
 
-    api = DwdWeatherWarningsAPI(expected["ident"])
+    api = DwdWeatherWarningsAPI(identifier=expected["ident"])
 
     assert bool(api) == expected["data_valid"]
     assert api.data_valid == expected["data_valid"]
@@ -264,7 +264,7 @@ def test_weatherwarnings_custom_timeout(monkeypatch):
     timeouts = []
     install_snapshot_get(monkeypatch, timeouts)
 
-    api = DwdWeatherWarningsAPI(106439000, timeout=40.0)
+    api = DwdWeatherWarningsAPI(identifier=106439000, timeout=40.0)
     api.update()
 
     assert timeouts
@@ -278,6 +278,6 @@ def test_weatherwarnings_initial_update_can_be_disabled(monkeypatch):
         lambda **kwargs: pytest.fail("initial update must not run"),
     )
 
-    api = DwdWeatherWarningsAPI(106439000, False)
+    api = DwdWeatherWarningsAPI(identifier=106439000, perform_initial_update=False)
 
     assert api.data_valid is False

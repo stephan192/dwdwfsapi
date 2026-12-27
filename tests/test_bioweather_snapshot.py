@@ -139,7 +139,7 @@ def test_bioweather_snapshot(monkeypatch, expected):
     """Parse every public field using a captured DWD response."""
     install_snapshot_get(monkeypatch)
 
-    api = DwdBioWeatherAPI(expected["ident"])
+    api = DwdBioWeatherAPI(identifier=expected["ident"])
 
     assert bool(api) == expected["data_valid"]
     assert api.data_valid == expected["data_valid"]
@@ -165,7 +165,7 @@ def test_bioweather_custom_timeout(monkeypatch):
     timeouts = []
     install_snapshot_get(monkeypatch, timeouts)
 
-    api = DwdBioWeatherAPI(2, timeout=20.0)
+    api = DwdBioWeatherAPI(identifier=2, timeout=20.0)
     api.update()
 
     assert timeouts
@@ -179,6 +179,6 @@ def test_bioweather_initial_update_can_be_disabled(monkeypatch):
         lambda **kwargs: pytest.fail("initial update must not run"),
     )
 
-    api = DwdBioWeatherAPI(2, False)
+    api = DwdBioWeatherAPI(identifier=2, perform_initial_update=False)
 
     assert api.data_valid is False
