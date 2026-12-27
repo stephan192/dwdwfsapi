@@ -182,3 +182,42 @@ def test_bioweather_initial_update_can_be_disabled(monkeypatch):
     api = DwdBioWeatherAPI(identifier=2, perform_initial_update=False)
 
     assert api.data_valid is False
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        {},
+        {"numberReturned": 1, "features": []},
+        {"numberReturned": 1, "features": [{"properties": None}]},
+        {"numberReturned": 1, "features": [{"properties": {"GF": 2}}]},
+        {"numberReturned": 2, "features": [{"properties": {"GF": 2, "GEN": None}}]},
+    ],
+)
+def test_bioweather_malformed_region_response(monkeypatch, caplog, response):
+    """Log malformed region responses and keep the API in its initial state."""
+    monkeypatch.setattr("dwdwfsapi.bioweather.query_dwd", lambda **kwargs: response)
+    caplog.set_level("DEBUG", logger="dwdwfsapi")
+
+    api = DwdBioWeatherAPI(identifier=2)
+
+    assert api.data_valid is False
+    assert api.cell_id is None
+    assert api.cell_name is None
+    assert api.last_update is None
+    assert api.forecast_data is None
+    assert "Failed to parse bioweather region response" in caplog.text
+
+
+def test_bioweather_retries_after_malformed_region_response(monkeypatch):
+    """A later update can resolve the region after a malformed response."""
+    with monkeypatch.context() as patch:
+        patch.setattr("dwdwfsapi.bioweather.query_dwd", lambda **kwargs: {})
+        api = DwdBioWeatherAPI(identifier=2)
+
+    assert api.data_valid is False
+    install_snapshot_get(monkeypatch)
+    api.update()
+
+    assert api.data_valid is True
+    assert api.cell_id == 2

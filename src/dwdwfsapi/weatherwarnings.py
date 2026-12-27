@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from .core import DEFAULT_TIMEOUT, fetch_json, normalize_timeout, query_dwd
+from .core import DEFAULT_TIMEOUT, LOGGER, fetch_json, normalize_timeout, query_dwd
 
 
 def get_all_weatherwarning_cells(timeout: float = DEFAULT_TIMEOUT) -> dict[str, str]:
@@ -48,19 +48,22 @@ def convert_warning_data(data_in):
     if "onset" in data_in:
         try:
             data_out["start_time"] = datetime.fromisoformat(data_in["onset"])
-        except:  # pylint: disable=bare-except
+        except Exception as err:  # pylint: disable=broad-exception-caught
+            LOGGER.debug("Failed to parse warning onset: %s", err, exc_info=True)
             data_out["start_time"] = None
     if "expires" in data_in:
         try:
             data_out["end_time"] = datetime.fromisoformat(data_in["expires"])
-        except:  # pylint: disable=bare-except
+        except Exception as err:  # pylint: disable=broad-exception-caught
+            LOGGER.debug("Failed to parse warning expiration: %s", err, exc_info=True)
             data_out["end_time"] = None
     if "event" in data_in:
         data_out["event"] = data_in["event"]
     if "ec_ii" in data_in:
         try:
             data_out["event_code"] = int(data_in["ec_ii"])
-        except:  # pylint: disable=bare-except
+        except Exception as err:  # pylint: disable=broad-exception-caught
+            LOGGER.debug("Failed to parse warning event code: %s", err, exc_info=True)
             data_out["event_code"] = 0
     if "headline" in data_in:
         data_out["headline"] = data_in["headline"]
@@ -79,7 +82,8 @@ def convert_warning_data(data_in):
                 data_out["level"] = weather_severity_mapping[
                     data_in["severity"].lower()
                 ]
-        except:  # pylint: disable=bare-except
+        except Exception as err:  # pylint: disable=broad-exception-caught
+            LOGGER.debug("Failed to parse warning severity: %s", err, exc_info=True)
             data_out["level"] = 0
     if "parametername" in data_in and "parametervalue" in data_in:
         # Depending on the query the keys and values are either seperated
@@ -92,14 +96,16 @@ def convert_warning_data(data_in):
                 keys = data_in["parametername"].split(";")
                 values = data_in["parametervalue"].split(";")
             data_out["parameters"] = dict(zip(keys, values))
-        except:  # pylint: disable=bare-except
+        except Exception as err:  # pylint: disable=broad-exception-caught
+            LOGGER.debug("Failed to parse warning parameters: %s", err, exc_info=True)
             data_out["parameters"] = None
     if "ec_area_color" in data_in:
         try:
             colors = data_in["ec_area_color"].split(" ")
             data_out["color"] = f"#{int(colors[0]):02x}{int(colors[1]):02x}"
             data_out["color"] += f"{int(colors[2]):02x}"
-        except:  # pylint: disable=bare-except
+        except Exception as err:  # pylint: disable=broad-exception-caught
+            LOGGER.debug("Failed to parse warning color: %s", err, exc_info=True)
             data_out["color"] = "#000000"
 
     return data_out
@@ -269,8 +275,8 @@ class DwdWeatherWarningsAPI:
         for region, mapping in weather_warnings_query_mapping.items():
             region_query["typeName"] = region
             result = query_dwd(**region_query, timeout=self.__timeout)
-            if result is not None:
-                if result["numberReturned"] > 0:
+            try:
+                if result is not None and result["numberReturned"] > 0:
                     self.warncell_id = result["features"][0]["properties"]["WARNCELLID"]
                     self.warncell_name = result["features"][0]["properties"]["NAME"]
                     # More than one match found. Can only happen if search is
@@ -287,6 +293,15 @@ class DwdWeatherWarningsAPI:
                     else:
                         self.__query["CQL_FILTER"] = f"WARNCELLID='{self.warncell_id}'"
                     break
+            except (KeyError, IndexError, TypeError) as err:
+                LOGGER.debug(
+                    "Failed to parse weather warnings region response: %s",
+                    err,
+                    exc_info=True,
+                )
+                self.warncell_id = None
+                self.warncell_name = None
+                self.__query = None
 
     def __parse_result(self, json_obj):
         """Parse the retrieved data."""
@@ -299,7 +314,12 @@ class DwdWeatherWarningsAPI:
             if json_obj["timeStamp"]:
                 try:
                     self.last_update = datetime.fromisoformat(json_obj["timeStamp"])
-                except:  # pylint: disable=bare-except
+                except Exception as err:  # pylint: disable=broad-exception-caught
+                    LOGGER.debug(
+                        "Failed to parse warning timestamp: %s",
+                        err,
+                        exc_info=True,
+                    )
                     self.last_update = datetime.now(UTC)
             else:
                 self.last_update = datetime.now(UTC)
@@ -322,7 +342,8 @@ class DwdWeatherWarningsAPI:
             self.expected_warnings = expected_warnings
             self.data_valid = True
 
-        except:  # pylint: disable=bare-except
+        except Exception as err:  # pylint: disable=broad-exception-caught
+            LOGGER.debug("Failed to parse warning response: %s", err, exc_info=True)
             self.data_valid = False
             self.last_update = None
             self.current_warning_level = None
