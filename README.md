@@ -507,3 +507,19 @@ from dwdwfsapi import get_all_pollenflight_cells
 
 cells = get_all_pollenflight_cells()
 ```
+
+### Logging
+
+The library logs diagnostic information to the `dwdwfsapi` logger at `DEBUG` level.
+Fetch failures and unexpected provider or parsing errors do not raise exceptions.
+API constructors return a usable instance even when loading data fails. The
+instance sets `data_valid` to `False`, and its data fields are `None`. The
+all-cells helper functions return `None` when a request fails.
+
+Enable debugging with Python logging:
+
+```python
+import logging
+
+logging.basicConfig(level=logging.DEBUG)
+```

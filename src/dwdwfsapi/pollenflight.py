@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from .core import DEFAULT_TIMEOUT, fetch_json, normalize_timeout, query_dwd
+from .core import DEFAULT_TIMEOUT, LOGGER, fetch_json, normalize_timeout, query_dwd
 
 
 def get_all_pollenflight_cells(timeout: float = DEFAULT_TIMEOUT) -> dict[str, str]:
@@ -25,10 +25,12 @@ def convert_forecast_data(data_in):
             colors = data_in["EC_AREA_COLOR"].split(" ")
             data_out["color"] = f"#{int(colors[0]):02x}{int(colors[1]):02x}"
             data_out["color"] += f"{int(colors[2]):02x}"
-        except:  # pylint: disable=bare-except
+        except Exception as err:  # pylint: disable=broad-exception-caught
+            LOGGER.debug("Failed to parse forecast color: %s", err, exc_info=True)
             data_out["color"] = "#000000"
         return data_out
-    except:  # pylint: disable=bare-except
+    except Exception as err:  # pylint: disable=broad-exception-caught
+        LOGGER.debug("Failed to convert forecast data: %s", err, exc_info=True)
         return None
 
 
@@ -157,8 +159,8 @@ class DwdPollenFlightAPI:
 
         region_query["typeName"] = "dwd:Pollenfluggebiete"
         result = query_dwd(**region_query, timeout=self.__timeout)
-        if result is not None:
-            if result["numberReturned"] > 0:
+        try:
+            if result is not None and result["numberReturned"] > 0:
                 self.cell_id = result["features"][0]["properties"]["GF"]
                 self.cell_name = result["features"][0]["properties"]["GEN"]
                 # More than one match found.
@@ -172,6 +174,13 @@ class DwdPollenFlightAPI:
 
                 self.__query = {"typeName": "dwd:Pollenflug"}
                 self.__query["CQL_FILTER"] = f"GF='{self.cell_id}'"
+        except (KeyError, IndexError, TypeError) as err:
+            LOGGER.debug(
+                "Failed to parse pollenflight region response: %s", err, exc_info=True
+            )
+            self.cell_id = None
+            self.cell_name = None
+            self.__query = None
 
     def __parse_result(self, json_obj):
         """Parse the retrieved data."""
@@ -180,7 +189,12 @@ class DwdPollenFlightAPI:
             if json_obj["timeStamp"]:
                 try:
                     self.last_update = datetime.fromisoformat(json_obj["timeStamp"])
-                except:  # pylint: disable=bare-except
+                except Exception as err:  # pylint: disable=broad-exception-caught
+                    LOGGER.debug(
+                        "Failed to parse forecast timestamp: %s",
+                        err,
+                        exc_info=True,
+                    )
                     self.last_update = datetime.now(UTC)
             else:
                 self.last_update = datetime.now(UTC)
@@ -213,7 +227,8 @@ class DwdPollenFlightAPI:
             self.forecast_data = forecast_data
             self.data_valid = True
 
-        except:  # pylint: disable=bare-except
+        except Exception as err:  # pylint: disable=broad-exception-caught
+            LOGGER.debug("Failed to parse forecast response: %s", err, exc_info=True)
             self.data_valid = False
             self.last_update = None
             self.forecast_data = None

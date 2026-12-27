@@ -7,11 +7,15 @@ https://maps.dwd.de
 
 """
 
+import logging
 import math
 import urllib.parse
+from json import JSONDecodeError
 from typing import Any
 
 import requests
+
+LOGGER = logging.getLogger(__package__)
 
 DEFAULT_WFS_VERSION = "2.0.0"
 DEFAULT_WFS_REQUEST = "GetFeature"
@@ -22,24 +26,56 @@ DEFAULT_TIMEOUT = 10.0
 def normalize_timeout(timeout: float) -> float:
     """Return a valid timeout or use the default."""
     if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
+        LOGGER.debug(
+            "Invalid timeout; using the default timeout of %s seconds.",
+            DEFAULT_TIMEOUT,
+        )
         return DEFAULT_TIMEOUT
     try:
         finite = math.isfinite(timeout)
     except OverflowError:
         finite = False
     if timeout <= 0 or not finite:
+        LOGGER.debug(
+            "Invalid timeout; using the default timeout of %s seconds.",
+            DEFAULT_TIMEOUT,
+        )
         return DEFAULT_TIMEOUT
     return timeout
+
+
+def format_fetch_error_details(error: Exception) -> str:
+    """Return HTTP and exception details for a fetch error."""
+    details = []
+    response = getattr(error, "response", None)
+    status_code = getattr(response, "status_code", None)
+    reason = getattr(response, "reason", None)
+    if status_code is not None:
+        http_detail = f"HTTP {status_code}"
+        if reason:
+            http_detail += f" {reason}"
+        details.append(http_detail)
+
+    error_type = type(error).__name__
+    if error_type not in (None, "", "Exception"):
+        details.append(error_type)
+    return f" [{'; '.join(details)}]" if details else ""
 
 
 def fetch_json(url: str, timeout: float = DEFAULT_TIMEOUT) -> Any:
     """Fetch data via json."""
     try:
         resp = requests.get(url=url, timeout=timeout)
-        if resp.status_code != 200:
-            return None
+        resp.raise_for_status()
         return resp.json()
-    except:  # pylint: disable=bare-except
+    except (requests.exceptions.RequestException, JSONDecodeError) as err:
+        LOGGER.debug(
+            "Failed to fetch %s%s: %s",
+            url,
+            format_fetch_error_details(err),
+            err,
+            exc_info=True,
+        )
         return None
 
 

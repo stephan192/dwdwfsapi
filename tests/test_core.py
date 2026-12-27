@@ -1,8 +1,19 @@
 """Tests for shared request helpers and public timeout arguments."""
 
-import pytest
+import logging
+from json import JSONDecodeError
+from types import SimpleNamespace
 
-from dwdwfsapi.core import DEFAULT_TIMEOUT, normalize_timeout
+import pytest
+from requests.exceptions import ConnectionError as RequestsConnectionError
+from requests.exceptions import HTTPError
+
+from dwdwfsapi.core import (
+    DEFAULT_TIMEOUT,
+    fetch_json,
+    format_fetch_error_details,
+    normalize_timeout,
+)
 
 
 @pytest.mark.parametrize("timeout", [1, 10.0, 0.5])
@@ -14,6 +25,85 @@ def test_normalize_timeout_preserves_valid_values(timeout):
 @pytest.mark.parametrize(
     "timeout", [None, "10", True, 0, -1, float("nan"), float("inf")]
 )
-def test_normalize_timeout_uses_default_for_invalid_values(timeout):
+def test_normalize_timeout_uses_default_for_invalid_values(timeout, caplog):
     """Fall back to the default for invalid timeout values."""
-    assert normalize_timeout(timeout) == DEFAULT_TIMEOUT
+    with caplog.at_level(logging.DEBUG, logger="dwdwfsapi"):
+        assert normalize_timeout(timeout) == DEFAULT_TIMEOUT
+
+    assert "Invalid timeout; using the default timeout of 10.0 seconds." in caplog.text
+    assert caplog.records[-1].levelno == logging.DEBUG
+
+
+def test_format_fetch_error_details_includes_http_status_and_reason():
+    """Format the HTTP status, reason, and exception type."""
+    response = SimpleNamespace(status_code=503, reason="Service Unavailable")
+    error = HTTPError("503 Server Error", response=response)
+
+    assert format_fetch_error_details(error) == (
+        " [HTTP 503 Service Unavailable; HTTPError]"
+    )
+
+
+def test_format_fetch_error_details_includes_exception_type():
+    """Format the exception type when there is no HTTP response."""
+    error = RequestsConnectionError("network failure")
+
+    assert format_fetch_error_details(error) == " [ConnectionError]"
+
+
+def test_fetch_json_logs_http_failure_and_returns_none(monkeypatch, caplog):
+    """Log unsuccessful HTTP responses without changing the return contract."""
+    url = "https://example.com/data"
+    response = SimpleNamespace(status_code=503, reason="Service Unavailable")
+
+    def raise_for_status():
+        raise HTTPError("503 Server Error", response=response)
+
+    response.raise_for_status = raise_for_status
+    monkeypatch.setattr("dwdwfsapi.core.requests.get", lambda **kwargs: response)
+
+    with caplog.at_level(logging.DEBUG, logger="dwdwfsapi"):
+        assert fetch_json(url) is None
+
+    assert url in caplog.text
+    assert "HTTP 503 Service Unavailable; HTTPError" in caplog.text
+
+
+def test_fetch_json_logs_request_exception_details_and_returns_none(
+    monkeypatch, caplog
+):
+    """Include the exception type when logging request failures."""
+    url = "https://example.com/data"
+    failure = RequestsConnectionError("network failure")
+
+    def fail(**kwargs):
+        raise failure
+
+    monkeypatch.setattr("dwdwfsapi.core.requests.get", fail)
+
+    with caplog.at_level(logging.DEBUG, logger="dwdwfsapi"):
+        assert fetch_json(url) is None
+
+    assert url in caplog.text
+    assert str(failure) in caplog.text
+    assert "ConnectionError" in caplog.text
+    assert caplog.records[-1].exc_info is not None
+
+
+def test_fetch_json_logs_json_decode_error_and_returns_none(monkeypatch, caplog):
+    """Include the exception type when logging invalid JSON."""
+    url = "https://example.com/data"
+
+    def fail():
+        raise JSONDecodeError("invalid JSON", "", 0)
+
+    response = SimpleNamespace(raise_for_status=lambda: None, json=fail)
+    monkeypatch.setattr("dwdwfsapi.core.requests.get", lambda **kwargs: response)
+
+    with caplog.at_level(logging.DEBUG, logger="dwdwfsapi"):
+        assert fetch_json(url) is None
+
+    assert url in caplog.text
+    assert "invalid JSON" in caplog.text
+    assert "JSONDecodeError" in caplog.text
+    assert caplog.records[-1].exc_info is not None
