@@ -159,8 +159,8 @@ class DwdPollenFlightAPI:
 
         region_query["typeName"] = "dwd:Pollenfluggebiete"
         result = query_dwd(**region_query, timeout=self.__timeout)
-        if result is not None:
-            if result["numberReturned"] > 0:
+        try:
+            if result is not None and result["numberReturned"] > 0:
                 self.cell_id = result["features"][0]["properties"]["GF"]
                 self.cell_name = result["features"][0]["properties"]["GEN"]
                 # More than one match found.
@@ -174,6 +174,13 @@ class DwdPollenFlightAPI:
 
                 self.__query = {"typeName": "dwd:Pollenflug"}
                 self.__query["CQL_FILTER"] = f"GF='{self.cell_id}'"
+        except (KeyError, IndexError, TypeError) as err:
+            LOGGER.debug(
+                "Failed to parse pollenflight region response: %s", err, exc_info=True
+            )
+            self.cell_id = None
+            self.cell_name = None
+            self.__query = None
 
     def __parse_result(self, json_obj):
         """Parse the retrieved data."""

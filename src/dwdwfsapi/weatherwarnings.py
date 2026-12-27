@@ -275,8 +275,8 @@ class DwdWeatherWarningsAPI:
         for region, mapping in weather_warnings_query_mapping.items():
             region_query["typeName"] = region
             result = query_dwd(**region_query, timeout=self.__timeout)
-            if result is not None:
-                if result["numberReturned"] > 0:
+            try:
+                if result is not None and result["numberReturned"] > 0:
                     self.warncell_id = result["features"][0]["properties"]["WARNCELLID"]
                     self.warncell_name = result["features"][0]["properties"]["NAME"]
                     # More than one match found. Can only happen if search is
@@ -293,6 +293,15 @@ class DwdWeatherWarningsAPI:
                     else:
                         self.__query["CQL_FILTER"] = f"WARNCELLID='{self.warncell_id}'"
                     break
+            except (KeyError, IndexError, TypeError) as err:
+                LOGGER.debug(
+                    "Failed to parse weather warnings region response: %s",
+                    err,
+                    exc_info=True,
+                )
+                self.warncell_id = None
+                self.warncell_name = None
+                self.__query = None
 
     def __parse_result(self, json_obj):
         """Parse the retrieved data."""
