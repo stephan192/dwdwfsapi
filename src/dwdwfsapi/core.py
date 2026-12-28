@@ -10,7 +10,6 @@ https://maps.dwd.de
 import logging
 import math
 import re
-import traceback
 import urllib.parse
 from json import JSONDecodeError
 from typing import Any
@@ -104,11 +103,10 @@ def fetch_json(url: str, timeout: float = DEFAULT_TIMEOUT) -> Any:
         return resp.json()
     except (requests.exceptions.RequestException, JSONDecodeError) as err:
         LOGGER.debug(
-            "Failed to fetch %s%s: %s\n%s",
+            "Failed to fetch %s%s: %s",
             sanitize_url(url),
             sanitize_url(format_fetch_error_details(err)),
             sanitize_url(str(err)),
-            sanitize_url("".join(traceback.format_exception(err))),
         )
         return None
 

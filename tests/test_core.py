@@ -112,7 +112,6 @@ def test_fetch_json_sanitizes_location_in_logs(monkeypatch, caplog, failure):
     assert "13.4" in caplog.text
     assert caplog.records[-1].exc_info is None
     if failure == "http_error":
-        assert "Traceback" in caplog.text
         assert "HTTP 503 Service Unavailable; HTTPError" in caplog.text
 
 
@@ -181,7 +180,7 @@ def test_fetch_json_logs_request_exception_details_and_returns_none(
     assert url in caplog.text
     assert str(failure) in caplog.text
     assert "ConnectionError" in caplog.text
-    assert "Traceback (most recent call last):" in caplog.records[-1].getMessage()
+    assert "Traceback" not in caplog.records[-1].getMessage()
     assert caplog.records[-1].exc_info is None
 
 
@@ -203,5 +202,5 @@ def test_fetch_json_logs_json_decode_error_and_returns_none(monkeypatch, caplog)
     assert url in caplog.text
     assert "invalid JSON" in caplog.text
     assert "JSONDecodeError" in caplog.text
-    assert "Traceback (most recent call last):" in caplog.records[-1].getMessage()
+    assert "Traceback" not in caplog.records[-1].getMessage()
     assert caplog.records[-1].exc_info is None
