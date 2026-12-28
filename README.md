@@ -508,10 +508,19 @@ cells = get_all_pollenflight_cells()
 ### Logging
 
 The library logs diagnostic information to the `dwdwfsapi` logger at `DEBUG` level.
-Fetch failures and unexpected provider or parsing errors do not raise exceptions.
-API constructors return a usable instance even when loading data fails. The
-instance sets `data_valid` to `False`, and its data fields are `None`. The
-all-cells helper functions return `None` when a request fails.
+Coordinates in recognized weather-warning location filters are rounded to one
+decimal place in the library's fetch error logs; the original coordinates are used
+for requests. Other formats are not sanitized.
+
+**Privacy notice:** Debug logs may contain coordinates, region names or other
+request details. Review logs before sharing them.
+
+Fetch failures and unexpected provider or parsing errors generally do not raise
+exceptions. API constructors generally return an instance even when loading data
+fails. When an update failure is handled, `data_valid` is `False` and the warning
+or forecast data and `last_update` are `None`. An already resolved region ID and
+name may remain available. The all-cells helper functions return `None` when a
+request fails.
 
 Enable debugging with Python logging:
 
