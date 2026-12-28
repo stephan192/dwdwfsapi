@@ -111,20 +111,22 @@ def fetch_json(url: str, timeout: float = DEFAULT_TIMEOUT) -> Any:
         resp = requests.get(url=url, timeout=timeout)
         resp.raise_for_status()
         if resp.status_code != 200:
-            LOGGER.debug(
-                "Failed to fetch %s [%s]: Unexpected HTTP status",
-                sanitize_url(url),
-                sanitize_url(format_http_status(resp.status_code, resp.reason)),
-            )
+            if LOGGER.isEnabledFor(logging.DEBUG):
+                LOGGER.debug(
+                    "Failed to fetch %s [%s]: Unexpected HTTP status",
+                    sanitize_url(url),
+                    sanitize_url(format_http_status(resp.status_code, resp.reason)),
+                )
             return None
         return resp.json()
     except (requests.exceptions.RequestException, JSONDecodeError) as err:
-        LOGGER.debug(
-            "Failed to fetch %s%s: %s",
-            sanitize_url(url),
-            sanitize_url(format_fetch_error_details(err)),
-            sanitize_url(str(err)),
-        )
+        if LOGGER.isEnabledFor(logging.DEBUG):
+            LOGGER.debug(
+                "Failed to fetch %s%s: %s",
+                sanitize_url(url),
+                sanitize_url(format_fetch_error_details(err)),
+                sanitize_url(str(err)),
+            )
         return None
 
 
