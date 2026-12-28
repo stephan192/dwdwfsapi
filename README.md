@@ -15,6 +15,10 @@ pip install dwdwfsapi
 
 The WFS API currently consists of three modules. One for retrieving the current weather warnings, one for retrieving the bio weather forecast and one for retrieving the pollen flight forecast.
 
+DWD field values are not consistently type-validated. The types below describe
+expected values; unexpected values, including `None`, may occur even when
+`data_valid` is `True`.
+
 ### Weather warnings module
 
 #### Quickstart example
@@ -97,59 +101,68 @@ Last update: 2020-04-18 17:57:29.274000+00:00
 
 **Attributes (read only):**
 
+When `data_valid` is `False`, warning levels, warning lists and `last_update` are
+`None`. The warncell ID and name are `None` until the warncell is resolved.
+Once resolved, they are intentionally retained even if a subsequent warning
+request fails and `data_valid` is `False`. When `data_valid` is `True`,
+the warning lists are available, but individual warning values may still be
+`None`.
+
 - **`data_valid : bool`**
 
-  A flag wether or not the other attributes contain valid values
+  Indicates whether the response was processed successfully; it does not
+  guarantee that every value has been validated
 
-- **`warncell_id : int`**
+- **`warncell_id : int | None`**
 
   The id of the selected warncell
 
-- **`warncell_name : str`**
+- **`warncell_name : str | None`**
 
   The name of the selected warncell
 
   If the name is not unique `" (not unique use ID!)"` will be added to the name
 
-- **`last_update : datetime`**
+- **`last_update : datetime | None`**
 
-  Timestamp of the last update
+  Timestamp of the last update. If the response timestamp is empty or invalid,
+  the current UTC time is used instead.
 
-- **`current_warning_level : int`**
+- **`current_warning_level : int | None`**
 
   Highest currently active warning level
 
   Range: 0 (=no warning) to 4 (=extreme weather)
 
-- **`current_warnings : list of dicts`**
+- **`current_warnings : list[dict[str, Any]] | None`**
 
-  Dictionary containing all currently active warnings ("Wetterwarnungen", urgency="immediate")
+  List containing all currently active warnings ("Wetterwarnungen", urgency="immediate")
 
   See section warning dictionary for more details
 
-- **`expected_warning_level : int`**
+- **`expected_warning_level : int | None`**
 
   Highest expected warning level
 
   Range: 0 (=no warning) to 4 (=extreme weather)
 
-- **`expected_warnings : list of dicts`**
+- **`expected_warnings : list[dict[str, Any]] | None`**
 
-  Dictionary containing all expected warnings ("Vorabinformationen", urgency="future")
+  List containing all expected warnings ("Vorabinformationen", urgency="future")
 
   See section warning dictionary for more details
 
 **Warning dictionary**
 
-- **`start_time : datetime`**
+- **`start_time : datetime | None`**
 
   Timestamp when the warning starts
 
-- **`end_time : datetime`**
+- **`end_time : datetime | None`**
 
   Timestamp when the warning ends
 
-- **`event: str`**
+- **`event: str | None`**
 
   String representation of the warning event
 
@@ -157,15 +170,15 @@ Last update: 2020-04-18 17:57:29.274000+00:00
 
   Integer representation of the warning event
 
-- **`headline : str`**
+- **`headline : str | None`**
 
   The official warning headline
 
-- **`description : str`**
+- **`description : str | None`**
 
   A details warning description
 
-- **`instruction : str`**
+- **`instruction : str | None`**
 
   Instructions and safety notices
 
@@ -179,7 +192,7 @@ Last update: 2020-04-18 17:57:29.274000+00:00
 
   Range: 0 (=no warning) to 4 (=extreme weather)
 
-- **`parameters : dict`**
+- **`parameters : dict[str, str] | None`**
 
   Dictionary containing warning specific parameters
 
@@ -287,25 +300,32 @@ Result
 
 **Attributes (read only):**
 
+When `data_valid` is `False`, `forecast_data` and `last_update` are `None`.
+The cell ID and name are `None` until the cell is resolved. Once resolved,
+they are intentionally retained even if a subsequent forecast request fails
+and `data_valid` is `False`.
+
 - **`data_valid : bool`**
 
-  A flag wether or not the other attributes contain valid values
+  Indicates whether the response was processed successfully; it does not
+  guarantee that every value has been validated
 
-- **`cell_id : int`**
+- **`cell_id : int | None`**
 
   The id of the selected cell
 
-- **`cell_name : str`**
+- **`cell_name : str | None`**
 
   The name of the selected ncell
 
   If the name is not unique `" (not unique use ID!)"` will be added to the name
 
-- **`last_update : datetime`**
+- **`last_update : datetime | None`**
 
-  Timestamp of the last update
+  Timestamp of the last update. If the response timestamp is empty or invalid,
+  the current UTC time is used instead.
 
-- **`forecast_data : dict`**
+- **`forecast_data : dict[Any, dict[str, Any]] | None`**
 
   Dictionary containing all forecast data
 
@@ -321,7 +341,7 @@ Result
 
   String representation of the data type
 
-- **`forecast : list of dicts`**
+- **`forecast : list[dict[str, Any]]`**
 
   List containing the forecast data
 
@@ -435,25 +455,32 @@ Result
 
 **Attributes (read only):**
 
+When `data_valid` is `False`, `forecast_data` and `last_update` are `None`.
+The cell ID and name are `None` until the cell is resolved. Once resolved,
+they are intentionally retained even if a subsequent forecast request fails
+and `data_valid` is `False`.
+
 - **`data_valid : bool`**
 
-  A flag wether or not the other attributes contain valid values
+  Indicates whether the response was processed successfully; it does not
+  guarantee that every value has been validated
 
-- **`cell_id : int`**
+- **`cell_id : int | None`**
 
   The id of the selected cell
 
-- **`cell_name : str`**
+- **`cell_name : str | None`**
 
   The name of the selected ncell
 
   If the name is not unique `" (not unique use ID!)"` will be added to the name
 
-- **`last_update : datetime`**
+- **`last_update : datetime | None`**
 
-  Timestamp of the last update
+  Timestamp of the last update. If the response timestamp is empty or invalid,
+  the current UTC time is used instead.
 
-- **`forecast_data : dict`**
+- **`forecast_data : dict[Any, dict[str, Any]] | None`**
 
   Dictionary containing all forecast data
 
@@ -469,7 +496,7 @@ Result
 
   String representation of the data type
 
-- **`forecast : list of dicts`**
+- **`forecast : list[dict[str, Any]]`**
 
   List containing the forecast data
 

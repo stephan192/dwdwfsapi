@@ -1,6 +1,7 @@
 """Python client to retrieve bio weather forecast from DWD."""
 
 from datetime import UTC, datetime
+from typing import Any
 
 from .core import (
     DEFAULT_TIMEOUT,
@@ -11,7 +12,9 @@ from .core import (
 )
 
 
-def get_all_bioweather_cells(timeout: float = DEFAULT_TIMEOUT) -> dict[str, str]:
+def get_all_bioweather_cells(
+    timeout: float = DEFAULT_TIMEOUT,
+) -> dict[str, str] | None:
     """Return all available bio weather cells using a timeout in seconds."""
     return fetch_json(
         "https://raw.githubusercontent.com/stephan192/dwdwfsapi/refs/heads/master/docs/"
@@ -20,7 +23,7 @@ def get_all_bioweather_cells(timeout: float = DEFAULT_TIMEOUT) -> dict[str, str]
     )
 
 
-def convert_forecast_data(data_in):
+def convert_forecast_data(data_in: dict[str, Any]) -> dict[str, Any] | None:
     """Convert the data received from DWD."""
     try:
         data_out = {}
@@ -42,38 +45,16 @@ def convert_forecast_data(data_in):
 
 # pylint: disable=too-many-instance-attributes
 class DwdBioWeatherAPI:
-    """
-    Class for retrieving the bio weather forecast from DWD.
+    """Retrieve bio weather forecasts from DWD.
 
-    Attributes:
-    -----------
-    data_valid : bool
-        a flag wether or not the other attributes contain valid values
-    cell_id : int
-        the id of the selected cell
-    cell_name : str
-        the name of the selected cell
-    last_update : datetime
-        the timestamp of the last update
-    forecast_data : dict
-        dictionary containing the retrieved data
-        key : int
-            data type
-        name : str
-            string representation of the data type
-        forecast : list of dicts
-            list containing the forecast data
-            start_time : datetime
-                timestamp when the forecast starts
-            level : int
-                impact level (0 - 3)
-            impact : str
-                string representation of the impact level
-            color : str
-                forecast color formatted #rrggbb
+    Check data_valid before using forecast_data and last_update; these are
+    None when loading or parsing fails. A previously resolved cell_id and
+    cell_name may remain available.
+
+    See the README for the full attribute and forecast dictionary descriptions.
     """
 
-    def __init__(self, identifier, timeout: float = DEFAULT_TIMEOUT):
+    def __init__(self, identifier: int | str, timeout: float = DEFAULT_TIMEOUT) -> None:
         """
         Init DWD bio weather forecast.
 
@@ -86,14 +67,14 @@ class DwdBioWeatherAPI:
         timeout : float
             timeout in seconds for each request
         """
-        self.data_valid = False
-        self.cell_id = None
-        self.cell_name = None
-        self.__identifier = None
-        self.__query = None
-        self.__timeout = normalize_timeout(timeout)
-        self.last_update = None
-        self.forecast_data = None
+        self.data_valid: bool = False
+        self.cell_id: int | None = None
+        self.cell_name: str | None = None
+        self.__identifier: int | str | None = None
+        self.__query: dict[str, str] | None = None
+        self.__timeout: float = normalize_timeout(timeout)
+        self.last_update: datetime | None = None
+        self.forecast_data: dict[Any, dict[str, Any]] | None = None
 
         # Identifier must be either integer or string
         if not isinstance(identifier, (int, str)):
@@ -102,11 +83,11 @@ class DwdBioWeatherAPI:
         self.__identifier = identifier
         self.update()
 
-    def __bool__(self):
+    def __bool__(self) -> bool:
         """Return the data_valid attribute."""
         return self.data_valid
 
-    def __len__(self):
+    def __len__(self) -> int:
         """Return the sum of available forecast data."""
         length = 0
         if self.data_valid and self.forecast_data is not None:
@@ -114,7 +95,7 @@ class DwdBioWeatherAPI:
                 length += len(self.forecast_data[data]["forecast"])
         return length
 
-    def __str__(self):
+    def __str__(self) -> str:
         """Return a short overview about the actual status."""
         if self.data_valid and self.forecast_data is not None:
             highest_impact = 0
@@ -127,7 +108,7 @@ class DwdBioWeatherAPI:
             retval = "No valid data available"
         return retval
 
-    def update(self):
+    def update(self) -> None:
         """Update data by querying DWD server and parsing result."""
         if self.__query is None:
             self.__generate_query()
@@ -143,7 +124,7 @@ class DwdBioWeatherAPI:
             self.last_update = None
             self.forecast_data = None
 
-    def __generate_query(self):
+    def __generate_query(self) -> None:
         """Determine the id to which the identifier belongs."""
         if self.__identifier is None:
             return
@@ -176,7 +157,7 @@ class DwdBioWeatherAPI:
             self.cell_name = None
             self.__query = None
 
-    def __parse_result(self, json_obj):
+    def __parse_result(self, json_obj: dict[str, Any]) -> None:
         """Parse the retrieved data."""
         try:
             forecast_data = {}
