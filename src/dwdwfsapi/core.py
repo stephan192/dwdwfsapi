@@ -44,6 +44,11 @@ def normalize_timeout(timeout: float) -> float:
     return timeout
 
 
+def format_http_status(status_code: int, reason: str | None) -> str:
+    """Format an HTTP status code and optional reason."""
+    return f"HTTP {status_code} {reason}" if reason else f"HTTP {status_code}"
+
+
 def format_fetch_error_details(error: Exception) -> str:
     """Return HTTP and exception details for a fetch error."""
     details = []
@@ -51,10 +56,7 @@ def format_fetch_error_details(error: Exception) -> str:
     status_code = getattr(response, "status_code", None)
     reason = getattr(response, "reason", None)
     if status_code is not None:
-        http_detail = f"HTTP {status_code}"
-        if reason:
-            http_detail += f" {reason}"
-        details.append(http_detail)
+        details.append(format_http_status(status_code, reason))
 
     error_type = type(error).__name__
     if error_type not in (None, "", "Exception"):
@@ -67,6 +69,13 @@ def fetch_json(url: str, timeout: float = DEFAULT_TIMEOUT) -> Any:
     try:
         resp = requests.get(url=url, timeout=timeout)
         resp.raise_for_status()
+        if resp.status_code != 200:
+            LOGGER.debug(
+                "Failed to fetch %s [%s]: Unexpected HTTP status",
+                url,
+                format_http_status(resp.status_code, resp.reason),
+            )
+            return None
         return resp.json()
     except (requests.exceptions.RequestException, JSONDecodeError) as err:
         LOGGER.debug(
