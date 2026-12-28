@@ -9,6 +9,8 @@ https://maps.dwd.de
 
 import logging
 import math
+import re
+import traceback
 import urllib.parse
 from json import JSONDecodeError
 from typing import Any
@@ -21,6 +23,15 @@ DEFAULT_WFS_VERSION = "2.0.0"
 DEFAULT_WFS_REQUEST = "GetFeature"
 DEFAULT_WFS_OUTPUTFORMAT = "application/json"
 DEFAULT_TIMEOUT = 10.0
+
+_COORDINATE = r"(?:%2B|%2D|[+-])?(?:\d+(?:\.\d*)?|\.\d+)(?:e(?:%2B|%2D|[+-])?\d+)?"
+_LOCATION_FILTER = re.compile(
+    r"(?P<prefix>CONTAINS(?:%28|\()SHAPE(?:%2C|,)(?:%20|\+|\s)*"
+    r"Point(?:%28|\())"
+    rf"(?P<latitude>{_COORDINATE})(?P<separator>(?:%20|\+|\s)+)"
+    rf"(?P<longitude>{_COORDINATE})(?P<suffix>(?:%29|\))(?:%29|\)))",
+    re.IGNORECASE,
+)
 
 
 def normalize_timeout(timeout: float) -> float:
@@ -64,6 +75,20 @@ def format_fetch_error_details(error: Exception) -> str:
     return f" [{'; '.join(details)}]" if details else ""
 
 
+def sanitize_url(url: str) -> str:
+    """Round location-filter coordinates to one decimal place."""
+
+    def round_coordinates(match: re.Match[str]) -> str:
+        latitude = float(urllib.parse.unquote(match.group("latitude")))
+        longitude = float(urllib.parse.unquote(match.group("longitude")))
+        return (
+            f"{match.group('prefix')}{latitude:.1f}{match.group('separator')}"
+            f"{longitude:.1f}{match.group('suffix')}"
+        )
+
+    return _LOCATION_FILTER.sub(round_coordinates, url)
+
+
 def fetch_json(url: str, timeout: float = DEFAULT_TIMEOUT) -> Any:
     """Fetch data via json."""
     try:
@@ -72,18 +97,18 @@ def fetch_json(url: str, timeout: float = DEFAULT_TIMEOUT) -> Any:
         if resp.status_code != 200:
             LOGGER.debug(
                 "Failed to fetch %s [%s]: Unexpected HTTP status",
-                url,
-                format_http_status(resp.status_code, resp.reason),
+                sanitize_url(url),
+                sanitize_url(format_http_status(resp.status_code, resp.reason)),
             )
             return None
         return resp.json()
     except (requests.exceptions.RequestException, JSONDecodeError) as err:
         LOGGER.debug(
-            "Failed to fetch %s%s: %s",
-            url,
-            format_fetch_error_details(err),
-            err,
-            exc_info=True,
+            "Failed to fetch %s%s: %s\n%s",
+            sanitize_url(url),
+            sanitize_url(format_fetch_error_details(err)),
+            sanitize_url(str(err)),
+            sanitize_url("".join(traceback.format_exception(err))),
         )
         return None
 
