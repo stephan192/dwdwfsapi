@@ -5,6 +5,7 @@ from json import JSONDecodeError
 from types import SimpleNamespace
 
 import pytest
+from requests import Response
 from requests.exceptions import ConnectionError as RequestsConnectionError
 from requests.exceptions import HTTPError
 
@@ -69,6 +70,35 @@ def test_fetch_json_logs_http_failure_and_returns_none(monkeypatch, caplog):
     assert "HTTP 503 Service Unavailable; HTTPError" in caplog.text
 
 
+@pytest.mark.parametrize(
+    ("status_code", "reason", "http_detail"),
+    [
+        (201, "Created", "HTTP 201 Created"),
+        (206, "Partial Content", "HTTP 206 Partial Content"),
+        (304, None, "HTTP 304"),
+    ],
+)
+def test_fetch_json_rejects_non_200_responses(
+    monkeypatch, caplog, status_code, reason, http_detail
+):
+    """Reject valid JSON responses unless the HTTP status is exactly 200."""
+    response = Response()
+    response.status_code = status_code
+    response.reason = reason
+    response._content = b'{"numberReturned": 0}'  # pylint: disable=protected-access
+    monkeypatch.setattr("dwdwfsapi.core.requests.get", lambda **kwargs: response)
+
+    with caplog.at_level(logging.DEBUG, logger="dwdwfsapi"):
+        assert fetch_json("https://example.com/data") is None
+
+    assert len(caplog.records) == 1
+    assert caplog.records[0].getMessage() == (
+        f"Failed to fetch https://example.com/data [{http_detail}]: "
+        "Unexpected HTTP status"
+    )
+    assert caplog.records[0].exc_info is None
+
+
 def test_fetch_json_logs_request_exception_details_and_returns_none(
     monkeypatch, caplog
 ):
@@ -97,7 +127,9 @@ def test_fetch_json_logs_json_decode_error_and_returns_none(monkeypatch, caplog)
     def fail():
         raise JSONDecodeError("invalid JSON", "", 0)
 
-    response = SimpleNamespace(raise_for_status=lambda: None, json=fail)
+    response = SimpleNamespace(
+        status_code=200, raise_for_status=lambda: None, json=fail
+    )
     monkeypatch.setattr("dwdwfsapi.core.requests.get", lambda **kwargs: response)
 
     with caplog.at_level(logging.DEBUG, logger="dwdwfsapi"):
