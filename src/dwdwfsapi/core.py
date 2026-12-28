@@ -13,6 +13,7 @@ import re
 import traceback
 import urllib.parse
 from json import JSONDecodeError
+from pathlib import Path
 from typing import Any
 
 import requests
@@ -32,6 +33,21 @@ _LOCATION_FILTER = re.compile(
     rf"(?P<longitude>{_COORDINATE})(?P<suffix>(?:%29|\))(?:%29|\)))",
     re.IGNORECASE,
 )
+
+
+def log_exception(message: str, error: Exception) -> None:
+    """Log a caught exception with its type and originating file and line."""
+    if LOGGER.isEnabledFor(logging.DEBUG):
+        frame = traceback.extract_tb(error.__traceback__)[-1]
+        LOGGER.debug(
+            "%s [%s] (%s line %s): %s",
+            message,
+            type(error).__name__,
+            Path(frame.filename).name,
+            frame.lineno,
+            error,
+            stacklevel=2,
+        )
 
 
 def normalize_timeout(timeout: float) -> float:
@@ -95,21 +111,22 @@ def fetch_json(url: str, timeout: float = DEFAULT_TIMEOUT) -> Any:
         resp = requests.get(url=url, timeout=timeout)
         resp.raise_for_status()
         if resp.status_code != 200:
-            LOGGER.debug(
-                "Failed to fetch %s [%s]: Unexpected HTTP status",
-                sanitize_url(url),
-                sanitize_url(format_http_status(resp.status_code, resp.reason)),
-            )
+            if LOGGER.isEnabledFor(logging.DEBUG):
+                LOGGER.debug(
+                    "Failed to fetch %s [%s]: Unexpected HTTP status",
+                    sanitize_url(url),
+                    sanitize_url(format_http_status(resp.status_code, resp.reason)),
+                )
             return None
         return resp.json()
     except (requests.exceptions.RequestException, JSONDecodeError) as err:
-        LOGGER.debug(
-            "Failed to fetch %s%s: %s\n%s",
-            sanitize_url(url),
-            sanitize_url(format_fetch_error_details(err)),
-            sanitize_url(str(err)),
-            sanitize_url("".join(traceback.format_exception(err))),
-        )
+        if LOGGER.isEnabledFor(logging.DEBUG):
+            LOGGER.debug(
+                "Failed to fetch %s%s: %s",
+                sanitize_url(url),
+                sanitize_url(format_fetch_error_details(err)),
+                sanitize_url(str(err)),
+            )
         return None
 
 
