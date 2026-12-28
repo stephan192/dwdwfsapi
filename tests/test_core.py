@@ -14,9 +14,25 @@ from dwdwfsapi.core import (
     DEFAULT_TIMEOUT,
     fetch_json,
     format_fetch_error_details,
+    log_exception,
     normalize_timeout,
     sanitize_url,
 )
+
+
+def test_log_exception_includes_source_filename_and_line(caplog):
+    """Include the originating filename and line in exception logs."""
+    try:
+        raise ValueError("invalid value")
+    except ValueError as error:
+        with caplog.at_level(logging.DEBUG, logger="dwdwfsapi"):
+            log_exception("Request failed", error)
+
+    record = caplog.records[-1]
+    assert record.getMessage().startswith(
+        "Request failed [ValueError] (test_core.py line "
+    )
+    assert record.getMessage().endswith("): invalid value")
 
 
 @pytest.mark.parametrize("timeout", [1, 10.0, 0.5])
@@ -112,7 +128,6 @@ def test_fetch_json_sanitizes_location_in_logs(monkeypatch, caplog, failure):
     assert "13.4" in caplog.text
     assert caplog.records[-1].exc_info is None
     if failure == "http_error":
-        assert "Traceback" in caplog.text
         assert "HTTP 503 Service Unavailable; HTTPError" in caplog.text
 
 
@@ -181,7 +196,7 @@ def test_fetch_json_logs_request_exception_details_and_returns_none(
     assert url in caplog.text
     assert str(failure) in caplog.text
     assert "ConnectionError" in caplog.text
-    assert "Traceback (most recent call last):" in caplog.records[-1].getMessage()
+    assert "Traceback" not in caplog.records[-1].getMessage()
     assert caplog.records[-1].exc_info is None
 
 
@@ -203,5 +218,5 @@ def test_fetch_json_logs_json_decode_error_and_returns_none(monkeypatch, caplog)
     assert url in caplog.text
     assert "invalid JSON" in caplog.text
     assert "JSONDecodeError" in caplog.text
-    assert "Traceback (most recent call last):" in caplog.records[-1].getMessage()
+    assert "Traceback" not in caplog.records[-1].getMessage()
     assert caplog.records[-1].exc_info is None

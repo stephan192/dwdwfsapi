@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 import pytest
 
 from dwdwfsapi import DwdPollenFlightAPI
+from dwdwfsapi.pollenflight import convert_forecast_data
 
 # pylint: disable-next=relative-beyond-top-level
 from .snapshot_urls import install_snapshot_get
@@ -149,6 +150,103 @@ def test_pollenflight_custom_timeout(monkeypatch):
 
     assert timeouts
     assert set(timeouts) == {30.0}
+
+
+@pytest.mark.parametrize(
+    ("data", "expected", "message", "error_type"),
+    [
+        (
+            {
+                "FORECAST_DATE": "2026-12-22",
+                "POLLENINT": 0,
+                "PARAMETER_VALUE": "no influence",
+                "EC_AREA_COLOR": "invalid",
+            },
+            {
+                "start_time": datetime(2026, 12, 22),
+                "level": 0,
+                "impact": "no influence",
+                "color": "#000000",
+            },
+            "Failed to parse forecast color",
+            "ValueError",
+        ),
+        ({}, None, "Failed to convert forecast data", "KeyError"),
+    ],
+)
+def test_invalid_pollenflight_forecast_data_logs_without_traceback(
+    caplog, data, expected, message, error_type
+):
+    """Keep forecast fallbacks and log parsing failures."""
+    caplog.set_level("DEBUG", logger="dwdwfsapi")
+
+    result = convert_forecast_data(data)
+
+    assert result == expected
+    record = caplog.records[0]
+    assert record.getMessage().startswith(
+        f"{message} [{error_type}] (pollenflight.py line "
+    )
+    assert record.exc_info is None
+
+
+def test_invalid_pollenflight_timestamp_falls_back_and_logs(monkeypatch, caplog):
+    """Keep the timestamp fallback and log the parsing failure."""
+
+    def query_dwd(**kwargs):
+        if "Pollenfluggebiete" in kwargs["typeName"]:
+            return {
+                "numberReturned": 1,
+                "features": [{"properties": {"GF": 11, "GEN": "Test"}}],
+            }
+        return {"timeStamp": "invalid", "numberReturned": 0}
+
+    monkeypatch.setattr("dwdwfsapi.pollenflight.query_dwd", query_dwd)
+    caplog.set_level("DEBUG", logger="dwdwfsapi")
+    before = datetime.now(UTC)
+
+    api = DwdPollenFlightAPI(identifier=11)
+
+    assert api.data_valid is True
+    assert before <= api.last_update <= datetime.now(UTC)
+    assert "Failed to parse forecast timestamp" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "forecast_response",
+    [
+        {
+            "timeStamp": None,
+            "numberReturned": 1,
+            "features": [{"properties": {}}],
+        },
+        {
+            "timeStamp": None,
+            "numberReturned": 1,
+            "features": [{"properties": {"EC_II": 1}}],
+        },
+    ],
+)
+def test_pollenflight_invalid_forecast_response(monkeypatch, caplog, forecast_response):
+    """Keep the API invalid and log malformed forecast responses."""
+
+    def query_dwd(**kwargs):
+        if "Pollenfluggebiete" in kwargs["typeName"]:
+            return {
+                "numberReturned": 1,
+                "features": [{"properties": {"GF": 11, "GEN": "Test"}}],
+            }
+        return forecast_response
+
+    monkeypatch.setattr("dwdwfsapi.pollenflight.query_dwd", query_dwd)
+    caplog.set_level("DEBUG", logger="dwdwfsapi")
+
+    api = DwdPollenFlightAPI(identifier=11)
+
+    assert api.data_valid is False
+    assert api.last_update is None
+    assert api.forecast_data is None
+    assert "Failed to parse forecast response" in caplog.text
 
 
 @pytest.mark.parametrize(

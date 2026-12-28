@@ -2,7 +2,13 @@
 
 from datetime import UTC, datetime
 
-from .core import DEFAULT_TIMEOUT, LOGGER, fetch_json, normalize_timeout, query_dwd
+from .core import (
+    DEFAULT_TIMEOUT,
+    fetch_json,
+    log_exception,
+    normalize_timeout,
+    query_dwd,
+)
 
 
 def get_all_pollenflight_cells(timeout: float = DEFAULT_TIMEOUT) -> dict[str, str]:
@@ -26,11 +32,11 @@ def convert_forecast_data(data_in):
             data_out["color"] = f"#{int(colors[0]):02x}{int(colors[1]):02x}"
             data_out["color"] += f"{int(colors[2]):02x}"
         except Exception as err:  # pylint: disable=broad-exception-caught
-            LOGGER.debug("Failed to parse forecast color: %s", err, exc_info=True)
+            log_exception("Failed to parse forecast color", err)
             data_out["color"] = "#000000"
         return data_out
     except Exception as err:  # pylint: disable=broad-exception-caught
-        LOGGER.debug("Failed to convert forecast data: %s", err, exc_info=True)
+        log_exception("Failed to convert forecast data", err)
         return None
 
 
@@ -169,9 +175,7 @@ class DwdPollenFlightAPI:
                 self.__query = {"typeName": "dwd:Pollenflug"}
                 self.__query["CQL_FILTER"] = f"GF='{self.cell_id}'"
         except (KeyError, IndexError, TypeError) as err:
-            LOGGER.debug(
-                "Failed to parse pollenflight region response: %s", err, exc_info=True
-            )
+            log_exception("Failed to parse pollenflight region response", err)
             self.cell_id = None
             self.cell_name = None
             self.__query = None
@@ -184,11 +188,7 @@ class DwdPollenFlightAPI:
                 try:
                     self.last_update = datetime.fromisoformat(json_obj["timeStamp"])
                 except Exception as err:  # pylint: disable=broad-exception-caught
-                    LOGGER.debug(
-                        "Failed to parse forecast timestamp: %s",
-                        err,
-                        exc_info=True,
-                    )
+                    log_exception("Failed to parse forecast timestamp", err)
                     self.last_update = datetime.now(UTC)
             else:
                 self.last_update = datetime.now(UTC)
@@ -222,7 +222,7 @@ class DwdPollenFlightAPI:
             self.data_valid = True
 
         except Exception as err:  # pylint: disable=broad-exception-caught
-            LOGGER.debug("Failed to parse forecast response: %s", err, exc_info=True)
+            log_exception("Failed to parse forecast response", err)
             self.data_valid = False
             self.last_update = None
             self.forecast_data = None

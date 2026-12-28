@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 import pytest
 
 from dwdwfsapi import DwdWeatherWarningsAPI
+from dwdwfsapi.weatherwarnings import convert_warning_data
 
 # pylint: disable-next=relative-beyond-top-level
 from .snapshot_urls import install_snapshot_get
@@ -272,6 +273,99 @@ def test_weatherwarnings_custom_timeout(monkeypatch):
 
 
 @pytest.mark.parametrize(
+    ("data", "field", "fallback", "label", "error_type"),
+    [
+        (
+            {"onset": "invalid"},
+            "start_time",
+            None,
+            "onset",
+            "ValueError",
+        ),
+        (
+            {"expires": "invalid"},
+            "end_time",
+            None,
+            "expiration",
+            "ValueError",
+        ),
+        (
+            {"ec_ii": "invalid"},
+            "event_code",
+            0,
+            "event code",
+            "ValueError",
+        ),
+        (
+            {"severity": 1},
+            "level",
+            0,
+            "severity",
+            "AttributeError",
+        ),
+        (
+            {"parametername": 1, "parametervalue": "value"},
+            "parameters",
+            None,
+            "parameters",
+            "TypeError",
+        ),
+        (
+            {"ec_area_color": "invalid"},
+            "color",
+            "#000000",
+            "color",
+            "ValueError",
+        ),
+    ],
+)
+# pylint: disable-next=too-many-arguments,too-many-positional-arguments
+def test_invalid_warning_fields_log_without_traceback(
+    caplog, data, field, fallback, label, error_type
+):
+    """Keep field fallbacks and log concise exception details."""
+    caplog.set_level("DEBUG", logger="dwdwfsapi")
+
+    result = convert_warning_data(data)
+
+    assert result[field] == fallback
+    assert len(caplog.records) == 1
+    record = caplog.records[0]
+    _, logged_type, filename, line_number, error = record.args
+    assert logged_type == error_type
+    assert filename == "weatherwarnings.py"
+    assert record.getMessage().startswith(
+        f"Failed to parse warning {label} [{error_type}] "
+        f"({filename} line {line_number}): "
+    )
+    assert str(error) and str(error) in record.getMessage()
+    assert record.exc_info is None
+    assert record.pathname.endswith("weatherwarnings.py")
+
+
+def test_invalid_warning_timestamp_falls_back_and_logs(monkeypatch, caplog):
+    """Keep the timestamp fallback and log the parsing failure."""
+
+    def query_dwd(**kwargs):
+        if "Warngebiete" in kwargs["typeName"]:
+            return {
+                "numberReturned": 1,
+                "features": [{"properties": {"WARNCELLID": 1, "NAME": "Test"}}],
+            }
+        return {"timeStamp": "invalid", "numberReturned": 0}
+
+    monkeypatch.setattr("dwdwfsapi.weatherwarnings.query_dwd", query_dwd)
+    caplog.set_level("DEBUG", logger="dwdwfsapi")
+    before = datetime.now(UTC)
+
+    api = DwdWeatherWarningsAPI(identifier=1)
+
+    assert api.data_valid is True
+    assert before <= api.last_update <= datetime.now(UTC)
+    assert "Failed to parse warning timestamp" in caplog.text
+
+
+@pytest.mark.parametrize(
     "response",
     [
         None,
@@ -311,6 +405,40 @@ def test_weatherwarnings_invalid_region_response(monkeypatch, caplog, response):
         assert not caplog.records
     else:
         assert "Failed to parse weather warnings region response" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        {},
+        {
+            "timeStamp": None,
+            "numberReturned": 1,
+            "features": [{"properties": {"urgency": 1}}],
+        },
+    ],
+)
+def test_weatherwarnings_invalid_warning_response(monkeypatch, caplog, response):
+    """Keep the API invalid and log malformed warning responses."""
+
+    def query_dwd(**kwargs):
+        if "Warngebiete" in kwargs["typeName"]:
+            return {
+                "numberReturned": 1,
+                "features": [{"properties": {"WARNCELLID": 1, "NAME": "Test"}}],
+            }
+        return response
+
+    monkeypatch.setattr("dwdwfsapi.weatherwarnings.query_dwd", query_dwd)
+    caplog.set_level("DEBUG", logger="dwdwfsapi")
+
+    api = DwdWeatherWarningsAPI(identifier=1)
+
+    assert api.data_valid is False
+    assert api.last_update is None
+    assert api.current_warnings is None
+    assert api.expected_warnings is None
+    assert "Failed to parse warning response" in caplog.text
 
 
 def test_weatherwarnings_retries_after_malformed_region_response(monkeypatch):
