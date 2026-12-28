@@ -14,9 +14,25 @@ from dwdwfsapi.core import (
     DEFAULT_TIMEOUT,
     fetch_json,
     format_fetch_error_details,
+    log_exception,
     normalize_timeout,
     sanitize_url,
 )
+
+
+def test_log_exception_includes_source_filename_and_line(caplog):
+    """Include the originating filename and line in exception logs."""
+    try:
+        raise ValueError("invalid value")
+    except ValueError as error:
+        with caplog.at_level(logging.DEBUG, logger="dwdwfsapi"):
+            log_exception("Request failed", error)
+
+    record = caplog.records[-1]
+    assert record.getMessage().startswith(
+        "Request failed [ValueError] (test_core.py line "
+    )
+    assert record.getMessage().endswith("): invalid value")
 
 
 @pytest.mark.parametrize("timeout", [1, 10.0, 0.5])

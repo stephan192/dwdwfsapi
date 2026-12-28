@@ -10,8 +10,10 @@ https://maps.dwd.de
 import logging
 import math
 import re
+import traceback
 import urllib.parse
 from json import JSONDecodeError
+from pathlib import Path
 from typing import Any
 
 import requests
@@ -31,6 +33,21 @@ _LOCATION_FILTER = re.compile(
     rf"(?P<longitude>{_COORDINATE})(?P<suffix>(?:%29|\))(?:%29|\)))",
     re.IGNORECASE,
 )
+
+
+def log_exception(message: str, error: Exception) -> None:
+    """Log a caught exception with its type and originating file and line."""
+    if LOGGER.isEnabledFor(logging.DEBUG):
+        frame = traceback.extract_tb(error.__traceback__)[-1]
+        LOGGER.debug(
+            "%s [%s] (%s line %s): %s",
+            message,
+            type(error).__name__,
+            Path(frame.filename).name,
+            frame.lineno,
+            error,
+            stacklevel=2,
+        )
 
 
 def normalize_timeout(timeout: float) -> float:
