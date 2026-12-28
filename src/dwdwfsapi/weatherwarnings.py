@@ -1,6 +1,7 @@
 """Python client to retrieve weather warnings from DWD."""
 
 from datetime import UTC, datetime
+from typing import Any
 
 from .core import (
     DEFAULT_TIMEOUT,
@@ -11,7 +12,9 @@ from .core import (
 )
 
 
-def get_all_weatherwarning_cells(timeout: float = DEFAULT_TIMEOUT) -> dict[str, str]:
+def get_all_weatherwarning_cells(
+    timeout: float = DEFAULT_TIMEOUT,
+) -> dict[str, str] | None:
     """Return all available weather warning cells using a timeout in seconds."""
     return fetch_json(
         "https://raw.githubusercontent.com/stephan192/dwdwfsapi/refs/heads/master/docs/"
@@ -20,7 +23,7 @@ def get_all_weatherwarning_cells(timeout: float = DEFAULT_TIMEOUT) -> dict[str, 
     )
 
 
-def convert_warning_data(data_in):
+def convert_warning_data(data_in: dict[str, Any]) -> dict[str, Any]:
     """Convert the data received from DWD."""
     # pylint: disable=too-many-branches
     # pylint: disable=too-many-statements
@@ -119,55 +122,21 @@ def convert_warning_data(data_in):
 
 # pylint: disable=too-many-instance-attributes
 class DwdWeatherWarningsAPI:
-    """
-    Class for retrieving weather warnings from DWD.
+    """Retrieve current and expected weather warnings from DWD.
 
-    Attributes:
-    -----------
-    data_valid : bool
-        a flag wether or not the other attributes contain valid values
-    warncell_id : int
-        the id of the selected warncell
-    warncell_name : str
-        the name of the selected warncell
-    last_update : datetime
-        the UTC timestamp of the last update
-    current_warning_level : int
-        highest currently active warning level (0 - 4)
-    current_warnings : list of dicts
-        list of dictionaries containing all currently active warnings
-        NOTE: not every warning has all keys
-        start_time : datetime
-            UTC timestamp when the warning starts
-        end_time : datetime
-            UTC timestamp when the warning ends
-        event: str
-            string representation of the warning event
-        event_code: int
-            integer representation of the warning event
-        headline : str
-            the official warning headline
-        description : str
-            a details warning description
-        instruction : str
-            instructions and safety notices
-        urgency: str
-            warning urgency (either "immediate" or "future")
-        level : int
-            warning level (0 - 4)
-        parameters : dict
-            dictionary containing warning specific parameters
-            NOTE: too specific to be listed here
-        color : str
-            warning color formatted #rrggbb
-    expected_warning_level : int
-        highest expected warning level (0 - 4)
-    expected_warnings : list of dicts
-        list of dictionaries containung all expected warnings
-        dictionary content is identical to current_warnings
+    Check data_valid before using the warning levels, warning lists and
+    last_update; these are None when loading or parsing fails. A previously
+    resolved warncell_id and warncell_name may remain available. Individual
+    values in a warning dictionary can be None even when data_valid is True.
+
+    See the README for the full attribute and warning dictionary descriptions.
     """
 
-    def __init__(self, identifier, timeout: float = DEFAULT_TIMEOUT):
+    def __init__(
+        self,
+        identifier: int | str | tuple[object, object],
+        timeout: float = DEFAULT_TIMEOUT,
+    ) -> None:
         """
         Init DWD weather warnings.
 
@@ -180,17 +149,17 @@ class DwdWeatherWarningsAPI:
         timeout : float
             timeout in seconds for each request
         """
-        self.data_valid = False
-        self.warncell_id = None
-        self.warncell_name = None
-        self.__identifier = None
-        self.__query = None
-        self.__timeout = normalize_timeout(timeout)
-        self.last_update = None
-        self.current_warning_level = None
-        self.current_warnings = None
-        self.expected_warning_level = None
-        self.expected_warnings = None
+        self.data_valid: bool = False
+        self.warncell_id: int | None = None
+        self.warncell_name: str | None = None
+        self.__identifier: int | str | tuple[object, object] | None = None
+        self.__query: dict[str, str] | None = None
+        self.__timeout: float = normalize_timeout(timeout)
+        self.last_update: datetime | None = None
+        self.current_warning_level: int | None = None
+        self.current_warnings: list[dict[str, Any]] | None = None
+        self.expected_warning_level: int | None = None
+        self.expected_warnings: list[dict[str, Any]] | None = None
 
         # Identifier must be either integer or string
         if not isinstance(identifier, (int, str, tuple)):
@@ -202,11 +171,11 @@ class DwdWeatherWarningsAPI:
         self.__identifier = identifier
         self.update()
 
-    def __bool__(self):
+    def __bool__(self) -> bool:
         """Return the data_valid attribute."""
         return self.data_valid
 
-    def __len__(self):
+    def __len__(self) -> int:
         """Return the sum of current and expected warnings."""
         if self.data_valid:
             length = len(self.current_warnings) + len(self.expected_warnings)
@@ -214,7 +183,7 @@ class DwdWeatherWarningsAPI:
             length = 0
         return length
 
-    def __str__(self):
+    def __str__(self) -> str:
         """Return a short overview about the actual status."""
         if self.data_valid:
             retval = f"{len(self.current_warnings)} current and"
@@ -224,7 +193,7 @@ class DwdWeatherWarningsAPI:
             retval = "No valid data available"
         return retval
 
-    def update(self):
+    def update(self) -> None:
         """Update data by querying DWD server and parsing result."""
         if self.__query is None:
             self.__generate_query()
@@ -243,7 +212,7 @@ class DwdWeatherWarningsAPI:
             self.expected_warning_level = None
             self.expected_warnings = None
 
-    def __generate_query(self):
+    def __generate_query(self) -> None:
         """Determine the warning region to which the identifier belongs."""
         if self.__identifier is None:
             return
@@ -300,7 +269,7 @@ class DwdWeatherWarningsAPI:
                 self.__query = None
                 return
 
-    def __parse_result(self, json_obj):
+    def __parse_result(self, json_obj: dict[str, Any]) -> None:
         """Parse the retrieved data."""
         try:
             current_maxlevel = 0
