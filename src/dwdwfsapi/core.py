@@ -130,7 +130,7 @@ def fetch_json(url: str, timeout: float = DEFAULT_TIMEOUT) -> Any:
         return None
 
 
-def query_dwd(*, timeout: float = DEFAULT_TIMEOUT, **kwargs):
+def query_dwd(*, timeout: float = DEFAULT_TIMEOUT, **kwargs: str) -> Any:
     """Retrive data from DWD server."""
     # pylint: disable=too-many-branches
     # Make all keys lowercase and escape all values
