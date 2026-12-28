@@ -1,6 +1,7 @@
 """Tests for shared request helpers and public timeout arguments."""
 
 import logging
+import urllib.parse
 from json import JSONDecodeError
 from types import SimpleNamespace
 
@@ -14,6 +15,7 @@ from dwdwfsapi.core import (
     fetch_json,
     format_fetch_error_details,
     normalize_timeout,
+    sanitize_url,
 )
 
 
@@ -50,6 +52,68 @@ def test_format_fetch_error_details_includes_exception_type():
     error = RequestsConnectionError("network failure")
 
     assert format_fetch_error_details(error) == " [ConnectionError]"
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        (
+            "https://example.com/?CQL_FILTER=CONTAINS%28SHAPE%2C%20Point%28"
+            "52.5145%2013.3501%29%29&other=value",
+            "https://example.com/?CQL_FILTER=CONTAINS%28SHAPE%2C%20Point%28"
+            "52.5%2013.4%29%29&other=value",
+        ),
+        (
+            "https://example.com/?CQL_FILTER=CONTAINS(SHAPE, Point(52.5145 13.3501))",
+            "https://example.com/?CQL_FILTER=CONTAINS(SHAPE, Point(52.5 13.4))",
+        ),
+        (
+            "https://example.com/?CQL_FILTER=CONTAINS%28SHAPE%2C%20Point%28"
+            "5.25145e%2B1%201.33501e%2B1%29%29",
+            "https://example.com/?CQL_FILTER=CONTAINS%28SHAPE%2C%20Point%28"
+            "52.5%2013.4%29%29",
+        ),
+        (
+            "https://example.com/?value=52.5145",
+            "https://example.com/?value=52.5145",
+        ),
+    ],
+)
+def test_sanitize_url(url, expected):
+    """Round coordinates only in the weather-warning location filter."""
+    assert sanitize_url(url) == expected
+
+
+@pytest.mark.parametrize("failure", ["status", "http_error"])
+def test_fetch_json_sanitizes_location_in_logs(monkeypatch, caplog, failure):
+    """Keep precise coordinates in the request but not in fetch failure logs."""
+    query = "CONTAINS(SHAPE, Point(52.5145 13.3501))"
+    url = "https://example.com/?CQL_FILTER=" + urllib.parse.quote(query)
+    requested_urls = []
+
+    def get(**kwargs):
+        requested_urls.append(kwargs["url"])
+        response = Response()
+        response.status_code = 503 if failure == "http_error" else 206
+        response.reason = (
+            "Service Unavailable" if failure == "http_error" else "Partial Content"
+        )
+        response.url = kwargs["url"]
+        return response
+
+    monkeypatch.setattr("dwdwfsapi.core.requests.get", get)
+    with caplog.at_level(logging.DEBUG, logger="dwdwfsapi"):
+        assert fetch_json(url) is None
+
+    assert requested_urls == [url]
+    assert "52.5145" not in caplog.text
+    assert "13.3501" not in caplog.text
+    assert "52.5" in caplog.text
+    assert "13.4" in caplog.text
+    assert caplog.records[-1].exc_info is None
+    if failure == "http_error":
+        assert "Traceback" in caplog.text
+        assert "HTTP 503 Service Unavailable; HTTPError" in caplog.text
 
 
 def test_fetch_json_logs_http_failure_and_returns_none(monkeypatch, caplog):
@@ -117,7 +181,8 @@ def test_fetch_json_logs_request_exception_details_and_returns_none(
     assert url in caplog.text
     assert str(failure) in caplog.text
     assert "ConnectionError" in caplog.text
-    assert caplog.records[-1].exc_info is not None
+    assert "Traceback (most recent call last):" in caplog.records[-1].getMessage()
+    assert caplog.records[-1].exc_info is None
 
 
 def test_fetch_json_logs_json_decode_error_and_returns_none(monkeypatch, caplog):
@@ -138,4 +203,5 @@ def test_fetch_json_logs_json_decode_error_and_returns_none(monkeypatch, caplog)
     assert url in caplog.text
     assert "invalid JSON" in caplog.text
     assert "JSONDecodeError" in caplog.text
-    assert caplog.records[-1].exc_info is not None
+    assert "Traceback (most recent call last):" in caplog.records[-1].getMessage()
+    assert caplog.records[-1].exc_info is None
