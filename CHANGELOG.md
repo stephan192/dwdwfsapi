@@ -1,3 +1,14 @@
+## 1.3.0 (2026-12-28)
+### Added
+- Add configurable request timeouts to the API clients and cell list functions
+- Add debug logging and type annotations
+- Add deterministic snapshot tests and opt-in live tests
+
+### Changed
+- Stop resolving warning regions when a layer request fails or its response is malformed
+- Handle malformed region responses in all API clients
+- Update documentation, development tasks, and testing workflows
+
 ## 1.2.1 (2026-12-13)
 ### Added
 - Add a publish workflow for PyPI
