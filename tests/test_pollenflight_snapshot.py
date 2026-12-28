@@ -154,6 +154,7 @@ def test_pollenflight_custom_timeout(monkeypatch):
 @pytest.mark.parametrize(
     "response",
     [
+        None,
         {},
         {"numberReturned": 1, "features": []},
         {"numberReturned": 1, "features": [{"properties": None}]},
@@ -164,9 +165,15 @@ def test_pollenflight_custom_timeout(monkeypatch):
         },
     ],
 )
-def test_pollenflight_malformed_region_response(monkeypatch, caplog, response):
-    """Log malformed region responses and keep the API in its initial state."""
-    monkeypatch.setattr("dwdwfsapi.pollenflight.query_dwd", lambda **kwargs: response)
+def test_pollenflight_invalid_region_response(monkeypatch, caplog, response):
+    """Keep the API invalid after unavailable or malformed region responses."""
+    queries = []
+
+    def query_dwd(**kwargs):
+        queries.append(kwargs)
+        return response
+
+    monkeypatch.setattr("dwdwfsapi.pollenflight.query_dwd", query_dwd)
     caplog.set_level("DEBUG", logger="dwdwfsapi")
 
     api = DwdPollenFlightAPI(identifier=11)
@@ -176,7 +183,11 @@ def test_pollenflight_malformed_region_response(monkeypatch, caplog, response):
     assert api.cell_name is None
     assert api.last_update is None
     assert api.forecast_data is None
-    assert "Failed to parse pollenflight region response" in caplog.text
+    assert len(queries) == 1
+    if response is None:
+        assert not caplog.records
+    else:
+        assert "Failed to parse pollenflight region response" in caplog.text
 
 
 def test_pollenflight_retries_after_malformed_region_response(monkeypatch):
