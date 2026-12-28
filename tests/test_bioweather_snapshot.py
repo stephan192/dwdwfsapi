@@ -175,6 +175,7 @@ def test_bioweather_custom_timeout(monkeypatch):
 @pytest.mark.parametrize(
     "response",
     [
+        None,
         {},
         {"numberReturned": 1, "features": []},
         {"numberReturned": 1, "features": [{"properties": None}]},
@@ -182,9 +183,15 @@ def test_bioweather_custom_timeout(monkeypatch):
         {"numberReturned": 2, "features": [{"properties": {"GF": 2, "GEN": None}}]},
     ],
 )
-def test_bioweather_malformed_region_response(monkeypatch, caplog, response):
-    """Log malformed region responses and keep the API in its initial state."""
-    monkeypatch.setattr("dwdwfsapi.bioweather.query_dwd", lambda **kwargs: response)
+def test_bioweather_invalid_region_response(monkeypatch, caplog, response):
+    """Keep the API invalid after unavailable or malformed region responses."""
+    queries = []
+
+    def query_dwd(**kwargs):
+        queries.append(kwargs)
+        return response
+
+    monkeypatch.setattr("dwdwfsapi.bioweather.query_dwd", query_dwd)
     caplog.set_level("DEBUG", logger="dwdwfsapi")
 
     api = DwdBioWeatherAPI(identifier=2)
@@ -194,7 +201,11 @@ def test_bioweather_malformed_region_response(monkeypatch, caplog, response):
     assert api.cell_name is None
     assert api.last_update is None
     assert api.forecast_data is None
-    assert "Failed to parse bioweather region response" in caplog.text
+    assert len(queries) == 1
+    if response is None:
+        assert not caplog.records
+    else:
+        assert "Failed to parse bioweather region response" in caplog.text
 
 
 def test_bioweather_retries_after_malformed_region_response(monkeypatch):
