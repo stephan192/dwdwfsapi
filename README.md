@@ -86,6 +86,10 @@ Last update: 2020-04-18 17:57:29.274000+00:00
   `gps location` consists of the latitude and longitude in this order. Keeping this order for the tuple is important for
   the query to work correctly.
 
+  If a region layer request fails, including when its response is invalid JSON, the identifier is searched in the
+  remaining layers. For GPS locations and names, this can select a different region, which remains in use for subsequent
+  updates. If parsing a valid JSON response raises an error, region lookup stops and can be retried on the next `update()`.
+
   The optional `timeout` specifies the timeout in seconds for each request during initialization and subsequent
   `update()` calls. It defaults to 10 seconds; invalid values fall back to the default.
 
