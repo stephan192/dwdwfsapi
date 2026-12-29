@@ -1,3 +1,7 @@
+## 1.3.1 (2026-12-29)
+### Fixed
+- Restore the v1.2.1 fallback to later warning region layers when a request fails
+
 ## 1.3.0 (2026-12-28)
 ### Added
 - Add configurable request timeouts to the API clients and cell list functions

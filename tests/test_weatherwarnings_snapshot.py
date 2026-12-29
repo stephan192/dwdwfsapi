@@ -400,11 +400,101 @@ def test_weatherwarnings_invalid_region_response(monkeypatch, caplog, response):
     assert api.current_warnings is None
     assert api.expected_warning_level is None
     assert api.expected_warnings is None
-    assert len(queries) == 1
+    assert len(queries) == (4 if response is None else 1)
     if response is None:
         assert not caplog.records
     else:
         assert "Failed to parse weather warnings region response" in caplog.text
+
+
+@pytest.mark.parametrize("identifier", [106439000, "106439000", (52.5, 13.4), "Test"])
+@pytest.mark.parametrize(
+    ("region", "warnings", "filter_key"),
+    [
+        ("dwd:Warngebiete_Kreise", "dwd:Warnungen_Landkreise", "GC_WARNCELLID"),
+        ("dwd:Warngebiete_Binnenseen", "dwd:Warnungen_Binnenseen", "WARNCELLID"),
+        ("dwd:Warngebiete_Kueste", "dwd:Warnungen_Kueste", "WARNCELLID"),
+    ],
+)
+def test_weatherwarnings_continues_after_unavailable_region(
+    monkeypatch, identifier, region, warnings, filter_key
+):
+    """Resolve an identifier in a later layer after an unavailable response."""
+    queries = []
+
+    def query_dwd(**kwargs):
+        queries.append(kwargs)
+        if kwargs["typeName"] == "dwd:Warngebiete_Gemeinden":
+            return None
+        if kwargs["typeName"] == region:
+            return {
+                "numberReturned": 1,
+                "features": [{"properties": {"WARNCELLID": 106439000, "NAME": "Test"}}],
+            }
+        return {"timeStamp": None, "numberReturned": 0}
+
+    monkeypatch.setattr("dwdwfsapi.weatherwarnings.query_dwd", query_dwd)
+
+    api = DwdWeatherWarningsAPI(identifier)
+
+    assert api.data_valid is True
+    assert api.warncell_id == 106439000
+    assert api.warncell_name == "Test"
+    if isinstance(identifier, tuple):
+        assert queries[0]["CQL_FILTER"] == "CONTAINS(SHAPE, Point(52.5 13.4))"
+    elif identifier == "Test":
+        assert queries[0]["CQL_FILTER"] == "NAME='Test'"
+    assert queries[-1]["typeName"] == warnings
+    assert queries[-1]["CQL_FILTER"] == f"{filter_key}='106439000'"
+    previous_queries = len(queries)
+    api.update()
+    assert api.data_valid is True
+    assert len(queries) == previous_queries + 1
+    assert queries[-1]["typeName"] == warnings
+
+
+@pytest.mark.parametrize("identifier", [106439000, "Test", (52.5, 13.4)])
+@pytest.mark.parametrize(
+    "malformed_response",
+    [{}, {"numberReturned": 1, "features": [{"properties": {"WARNCELLID": 999}}]}],
+)
+def test_weatherwarnings_stops_before_later_match_on_malformed_region(
+    monkeypatch, identifier, malformed_response
+):
+    """Do not select a later region when an earlier response is malformed."""
+    queries = []
+
+    def query_dwd(**kwargs):
+        queries.append(kwargs["typeName"])
+        if kwargs["typeName"] == "dwd:Warngebiete_Gemeinden":
+            return malformed_response
+        return {
+            "numberReturned": 1,
+            "features": [{"properties": {"WARNCELLID": 106439000, "NAME": "Test"}}],
+        }
+
+    monkeypatch.setattr("dwdwfsapi.weatherwarnings.query_dwd", query_dwd)
+
+    api = DwdWeatherWarningsAPI(identifier)
+
+    assert api.data_valid is False
+    assert api.warncell_id is None
+    assert api.warncell_name is None
+    assert queries == ["dwd:Warngebiete_Gemeinden"]
+
+
+def test_weatherwarnings_id_retries_after_all_region_requests_fail(monkeypatch):
+    """Retry resolving an ID on update when every region request failed."""
+    with monkeypatch.context() as patch:
+        patch.setattr("dwdwfsapi.weatherwarnings.query_dwd", lambda **kwargs: None)
+        api = DwdWeatherWarningsAPI(106439000)
+
+    assert api.data_valid is False
+    install_snapshot_get(monkeypatch)
+    api.update()
+
+    assert api.data_valid is True
+    assert api.warncell_id == 106439000
 
 
 @pytest.mark.parametrize(

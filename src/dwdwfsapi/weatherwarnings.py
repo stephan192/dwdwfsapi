@@ -243,7 +243,7 @@ class DwdWeatherWarningsAPI:
             region_query["typeName"] = region
             result = query_dwd(**region_query, timeout=self.__timeout)
             if result is None:
-                return
+                continue
             try:
                 if result["numberReturned"] > 0:
                     self.warncell_id = result["features"][0]["properties"]["WARNCELLID"]
